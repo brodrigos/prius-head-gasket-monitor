@@ -8,9 +8,6 @@
 // Escrito em ES2018: o WebKit do iOS 12 nao aceita campos privados de classe
 // (#x), optional chaining (?.) nem nullish coalescing (??).
 
-var SVC_FFF0 = 0xfff0;
-var SVC_FFE0 = 0xffe0;
-
 // Lista de servicos que o navegador deve liberar depois da escolha do aparelho.
 var OPTIONAL_SERVICES = [
   0xfff0, 0xffe0, 0x18f0,
@@ -19,7 +16,12 @@ var OPTIONAL_SERVICES = [
   '000018f0-0000-1000-8000-00805f9b34fb'
 ];
 
-var NAME_PREFIXES = ['Carista', 'OBD', 'ELM', 'Vgate', 'vLinker', 'VEEPEAK', 'Veepeak'];
+// UUIDs completos. Usados quando o navegador nao lista os servicos.
+var KNOWN_SERVICE_UUIDS = [
+  '0000fff0-0000-1000-8000-00805f9b34fb',
+  '0000ffe0-0000-1000-8000-00805f9b34fb',
+  '000018f0-0000-1000-8000-00805f9b34fb'
+];
 
 var RX_ERRORS = ['NODATA', 'NO DATA', 'UNABLE', 'CANERROR', 'BUSINIT',
                  'BUFFERFULL', 'ERROR', 'STOPPED', '?'];
@@ -28,20 +30,22 @@ export function isWebBluetoothAvailable() {
   return !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
 }
 
+// Abre a lista de aparelhos. O Bluefy (iOS) recusa a opcao "filters" e devolve
+// um erro numerico, por isso a lista sempre mostra todos os aparelhos BLE.
+// Se ele recusar tambem a lista de servicos, tenta sem ela.
 export function requestDevice(acceptAll) {
-  var options;
+  var withServices = { acceptAllDevices: true, optionalServices: OPTIONAL_SERVICES };
 
-  if (acceptAll) {
-    options = { acceptAllDevices: true, optionalServices: OPTIONAL_SERVICES };
-  } else {
-    var filters = [{ services: [SVC_FFF0] }, { services: [SVC_FFE0] }];
-    for (var i = 0; i < NAME_PREFIXES.length; i++) {
-      filters.push({ namePrefix: NAME_PREFIXES[i] });
-    }
-    options = { filters: filters, optionalServices: OPTIONAL_SERVICES };
-  }
+  return navigator.bluetooth.requestDevice(withServices).catch(function (err) {
+    var msg = String(err && err.message ? err.message : err).toLowerCase();
+    var name = err && err.name ? String(err.name) : '';
 
-  return navigator.bluetooth.requestDevice(options);
+    // Usuario fechou a lista: nao abre de novo.
+    if (msg.indexOf('cancel') >= 0) throw err;
+    if (name === 'NotFoundError' && msg.indexOf('no device') >= 0) throw err;
+
+    return navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+  });
 }
 
 export function sleep(ms) {
@@ -90,12 +94,13 @@ export function parsePayload(text, mode, pid) {
 
 // "12.6V" -> 12.6
 export function parseVoltage(text) {
-  var m = String(text).match(/([0-9]+\.[0-9]+)\s*V/);
-  return m ? parseFloat(m[1]) : null;
+  var m = String(text).match(/([0-9]+)\.([0-9]+)\s*V/);
+  return m ? parseFloat(m[0]) : null;
 }
 
 export function Elm327() {
   this.device = null;
+  this.server = null;
   this.chNotify = null;
   this.chWrite = null;
   this.buf = '';
@@ -125,54 +130,6 @@ Elm327.prototype.connect = function (device) {
   return this.openGatt();
 };
 
-// Descobre servico e caracteristicas. Tenta FFF0, FFE0 e, por ultimo,
-// varre todos os servicos primarios.
-Elm327.prototype.openGatt = function () {
-  var self = this;
-  this.buf = '';
-
-  return this.device.gatt.connect()
-    .then(function (server) {
-      return server.getPrimaryServices();
-    })
-    .then(function (services) {
-      var seen = [];
-      for (var i = 0; i < services.length; i++) {
-        seen.push(services[i].uuid);
-      }
-      self.log('info', 'Serviços: ' + seen.join(', '));
-
-      var chain = Promise.resolve(null);
-
-      services.forEach(function (svc) {
-        chain = chain.then(function (found) {
-          if (found) return found;
-          return svc.getCharacteristics().then(function (chars) {
-            return self.pickPair(chars);
-          });
-        });
-      });
-
-      return chain;
-    })
-    .then(function (pair) {
-      if (!pair) throw new Error('Característica serial não encontrada neste aparelho');
-      self.chNotify = pair.notify;
-      self.chWrite = pair.write;
-      self.log('info', 'Notify: ' + pair.notify.uuid);
-      self.log('info', 'Write: ' + pair.write.uuid);
-
-      self.chNotify.addEventListener('characteristicvaluechanged', function (ev) {
-        self.receive(ev.target.value);
-      });
-
-      return self.chNotify.startNotifications();
-    })
-    .then(function () {
-      return self.init();
-    });
-};
-
 // Escolhe a caracteristica de notify e a de write dentro de um servico.
 Elm327.prototype.pickPair = function (chars) {
   var notify = null;
@@ -194,6 +151,68 @@ Elm327.prototype.pickPair = function (chars) {
 
   if (!notify || !write) return null;
   return { notify: notify, write: write };
+};
+
+// Descobre servico e caracteristicas. Usa o que o navegador listar e, se a
+// lista vier vazia (acontece no Bluefy sem optionalServices), tenta os UUIDs
+// conhecidos um por um.
+Elm327.prototype.openGatt = function () {
+  var self = this;
+  this.buf = '';
+
+  var tryService = function (svc) {
+    return svc.getCharacteristics().then(function (chars) {
+      return self.pickPair(chars);
+    }, function () { return null; });
+  };
+
+  return this.device.gatt.connect()
+    .then(function (server) {
+      self.server = server;
+      return server.getPrimaryServices().then(
+        function (services) { return services; },
+        function () { return []; }
+      );
+    })
+    .then(function (services) {
+      var uuids = [];
+      for (var i = 0; i < services.length; i++) uuids.push(services[i].uuid);
+      self.log('info', 'Serviços: ' + (uuids.length ? uuids.join(', ') : 'nenhum'));
+
+      var chain = Promise.resolve(null);
+
+      services.forEach(function (svc) {
+        chain = chain.then(function (found) {
+          if (found) return found;
+          return tryService(svc);
+        });
+      });
+
+      KNOWN_SERVICE_UUIDS.forEach(function (uuid) {
+        chain = chain.then(function (found) {
+          if (found) return found;
+          return self.server.getPrimaryService(uuid).then(tryService, function () { return null; });
+        });
+      });
+
+      return chain;
+    })
+    .then(function (pair) {
+      if (!pair) throw new Error('Característica serial não encontrada neste aparelho');
+      self.chNotify = pair.notify;
+      self.chWrite = pair.write;
+      self.log('info', 'Notify: ' + pair.notify.uuid);
+      self.log('info', 'Write: ' + pair.write.uuid);
+
+      self.chNotify.addEventListener('characteristicvaluechanged', function (ev) {
+        self.receive(ev.target.value);
+      });
+
+      return self.chNotify.startNotifications();
+    })
+    .then(function () {
+      return self.init();
+    });
 };
 
 Elm327.prototype.receive = function (value) {
