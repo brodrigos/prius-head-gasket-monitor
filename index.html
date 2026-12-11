@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070a0e">
 <title>Vigia da junta — Prius</title>
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 <style>
   /* Aviso de falha de carregamento e rolagem do overlay. */
   #overlay { overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -119,6 +119,7 @@
   <button id="btnAll" class="ghost" type="button">Procurar todos os BLE</button>
   <button id="btnDemo" class="ghost" type="button">Modo demonstração</button>
   <button id="btnTest" class="ghost" type="button">Teste BLE (sem filtro)</button>
+  <button id="btnDiag" class="ghost" type="button">Diagnóstico BLE (detalhado)</button>
   <p class="hint" id="hint">Se o botão não funcionar, abra esta página no navegador Bluefy.</p>
   <p id="ver">versão</p>
 </div>
@@ -160,7 +161,7 @@
     // Linha de diagnostico: mostra a versao e se o navegador tem Web Bluetooth.
     function drawVer(extra) {
       if (!ver) return;
-      ver.textContent = 'v8 · Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
+      ver.textContent = 'v9 · Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
         (extra ? ' · ' + extra : '');
     }
 
@@ -197,6 +198,13 @@
       });
     }
 
+    var diagBtn = document.getElementById('btnDiag');
+    if (diagBtn) {
+      diagBtn.addEventListener('click', function () {
+        window.location.href = 'diag.html?v=9';
+      });
+    }
+
     setTimeout(function () {
       if (window.__obd) return;
       show('O painel não iniciou. Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
@@ -205,6 +213,6 @@
   })();
 </script>
 
-<script type="module" src="js/app.js?v=8" onerror="window.__bootFail('não carregou js/app.js')"></script>
+<script type="module" src="js/app.js?v=9" onerror="window.__bootFail('não carregou js/app.js')"></script>
 </body>
 </html>
