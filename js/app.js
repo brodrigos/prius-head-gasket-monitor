@@ -340,6 +340,30 @@ function clearValues() {
   render();
 }
 
+// Texto de ajuda conforme o erro que o navegador devolveu.
+function hintFor(err) {
+  var name = err && err.name ? String(err.name) : '';
+  var msg = String(err && err.message ? err.message : err).toLowerCase();
+
+  if (name === 'NotFoundError') {
+    return 'O navegador não achou nenhum adaptador. Ligue o Bluetooth do iPhone e tente de novo.';
+  }
+  if (name === 'SecurityError' || name === 'NotAllowedError') {
+    return 'O iPhone bloqueou o Bluetooth para este navegador. Abra Ajustes > Bluefy e ligue o Bluetooth.';
+  }
+  if (name === 'NotSupportedError') {
+    return 'Este navegador não tem Web Bluetooth. Abra a página no Bluefy.';
+  }
+  if (name === 'NetworkError') {
+    return 'A conexão caiu no meio. Aproxime o telefone do adaptador e tente de novo.';
+  }
+  if (msg.indexOf('cancel') >= 0) {
+    return 'A lista fechou sem escolha. Toque em Tentar de novo e escolha o Carista na lista.';
+  }
+  return 'Se a lista de aparelhos abriu e você não escolheu nenhum, toque em Tentar de novo. ' +
+         'Se não abriu, confira: Bluetooth do iPhone ligado, ignição ligada, e o adaptador não pareado em Ajustes > Bluetooth.';
+}
+
 function connect(acceptAll) {
   if (!isWebBluetoothAvailable()) {
     ui.hint.textContent = 'Este navegador não tem Web Bluetooth. Abra a página no Bluefy (iOS) ou no Chrome (Android/PC).';
@@ -354,9 +378,15 @@ function connect(acceptAll) {
     state.elm = null;
   }
 
+  var step = 'lista';
+  var deviceName = '';
+
   setStatus('wait', 'Escolhendo aparelho');
 
   requestDevice(acceptAll).then(function (device) {
+    step = 'conexao';
+    deviceName = device.name || 'sem nome';
+
     var el = new Elm327();
 
     el.onLog = function (dir, text) { log(dir, text); };
@@ -369,21 +399,27 @@ function connect(acceptAll) {
       showOverlay('Conexão perdida. Ligue a ignição e tente de novo.', 'Reconectar');
     };
 
-    setStatus('wait', 'Conectando ' + (device.name || 'BLE'));
+    setStatus('wait', 'Conectando ' + deviceName);
+    log('info', 'Aparelho escolhido: ' + deviceName);
 
     return el.connect(device).then(function () {
-      startSession(el, device.name || 'Carista');
+      startSession(el, deviceName);
     });
   }).catch(function (err) {
+    var name = err && err.name ? String(err.name) : '';
     var msg = String(err && err.message ? err.message : err);
-    log('err', msg);
+    var code = err && err.code ? ' (código ' + err.code + ')' : '';
+
+    log('err', (step === 'conexao' ? 'conexao' : 'lista') + ': ' + name + ' ' + msg + code);
     setStatus('offline', 'Falha');
 
-    if (msg.indexOf('cancelled') >= 0 || msg.indexOf('canceled') >= 0) {
-      showOverlay('Seleção cancelada. Ligue a ignição e toque em conectar.', 'Conectar Carista');
-    } else {
-      showOverlay('Não conectou: ' + msg + '<br><br>Confira se a ignição está ligada e se o adaptador não está pareado em Ajustes &gt; Bluetooth.', 'Tentar de novo');
-    }
+    var where = step === 'conexao'
+      ? 'Falha ao conectar em ' + deviceName
+      : 'Falha ao abrir a lista de aparelhos';
+
+    var detail = (name ? name + ': ' : '') + msg + code;
+
+    showOverlay(where + '<br><b>' + detail + '</b><br><br>' + hintFor(err), 'Tentar de novo');
   });
 }
 
