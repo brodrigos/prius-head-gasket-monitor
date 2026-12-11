@@ -58,8 +58,19 @@ var html = read('index.html')
   .replace(/^.*id="btnDiag".*\n/m, '')
   .replace("'v12 · Web Bluetooth: '", "'v12 único · Web Bluetooth: '");
 
+// 5. Pede ao navegador para guardar a pagina (funciona sem internet depois).
+var sw =
+  '\n<script>\n' +
+  'if (\'serviceWorker\' in navigator) {\n' +
+  '  navigator.serviceWorker.register(\'sw.js\').catch(function () {});\n' +
+  '}\n' +
+  '</script>\n';
+
+html = html.replace('</body>', sw + '</body>');
+
 if (html.indexOf('js/app.js') >= 0) throw new Error('o HTML ainda tem script externo');
 if (html.indexOf('PENDINGFONT') >= 0) throw new Error('a fonte não entrou no CSS');
+if (html.indexOf('serviceWorker.register') < 0) throw new Error('o cache offline não entrou');
 
 write('vigia.html', html);
 console.log('vigia.html: ' + Buffer.byteLength(html) + ' bytes');
