@@ -2,8 +2,8 @@
 // Mostra a temperatura do liquido em tamanho grande, as correcoes de mistura
 // (PIDs 06 e 08) e o total de falhas de combustao (modo 06, MID A1).
 
-import { PIDS, MISFIRE_MID, MISFIRE_FALLBACK, MISFIRE_TID } from './pids.js?v=10';
-import { Elm327, isWebBluetoothAvailable, requestDevice } from './elm327.js?v=10';
+import { PIDS, MISFIRE_MID, MISFIRE_FALLBACK, MISFIRE_TID } from './pids.js?v=11';
+import { Elm327, isWebBluetoothAvailable, requestDevice, rememberDevice, lastDeviceInfo, forgetDevice, rememberedDevice } from './elm327.js?v=11';
 
 var HEADER = '7E0';   // modulo do motor
 
@@ -42,6 +42,7 @@ var ui = {
   overlayMsg: document.getElementById('overlayMsg'),
   hint: document.getElementById('hint'),
   btnConnect: document.getElementById('btnConnect'),
+  btnLast: document.getElementById('btnLast'),
   btnAll: document.getElementById('btnAll'),
   btnDemo: document.getElementById('btnDemo'),
   btnLog: document.getElementById('btnLog'),
@@ -364,6 +365,69 @@ function hintFor(err) {
          'Se não abriu, confira: Bluetooth do iPhone ligado, ignição ligada, e o adaptador não pareado em Ajustes > Bluetooth.';
 }
 
+// Mostra o botao da ultima conexao, quando ja houve uma.
+function drawLastButton() {
+  var saved = lastDeviceInfo();
+  if (!saved) { ui.btnLast.style.display = 'none'; return; }
+  ui.btnLast.textContent = 'Reconectar ' + (saved.name || 'Carista');
+  ui.btnLast.style.display = '';
+}
+
+function closeSession() {
+  if (state.demo) stopDemo();
+  if (state.elm) {
+    state.running = false;
+    state.elm.disconnect().catch(function () {});
+    state.elm = null;
+  }
+}
+
+function fail(err, step, deviceName) {
+  var name = err && err.name ? String(err.name) : '';
+  var msg = String(err && err.message ? err.message : err);
+  var code = err && err.code ? ' (código ' + err.code + ')' : '';
+
+  log('err', (step === 'conexao' ? 'conexao' : 'lista') + ': ' + name + ' ' + msg + code);
+  setStatus('offline', 'Falha');
+
+  var where = step === 'conexao'
+    ? 'Falha ao conectar em ' + deviceName
+    : 'Falha ao abrir a lista de aparelhos';
+
+  var detail = (name ? name + ': ' : '') + msg + code;
+
+  showOverlay(where + '<br><b>' + detail + '</b><br><br>' + hintFor(err), 'Tentar de novo');
+}
+
+// Liga com um aparelho ja escolhido (da lista ou da ultima conexao).
+function openDevice(device) {
+  var deviceName = device.name || 'sem nome';
+  var el = new Elm327();
+
+  el.onLog = function (dir, text) { log(dir, text); };
+  el.onDisconnect = function () {
+    state.running = false;
+    clearValues();
+    setStatus('offline', 'Desconectado');
+    ui.protocol.textContent = '--';
+    log('info', 'Conexão BLE perdida.');
+    showOverlay('Conexão perdida. Ligue a ignição e tente de novo.', 'Reconectar');
+    drawLastButton();
+  };
+
+  rememberDevice(device);
+
+  setStatus('wait', 'Conectando ' + deviceName);
+  log('info', 'Aparelho: ' + deviceName);
+
+  return el.connect(device).then(function () {
+    startSession(el, deviceName);
+    drawLastButton();
+  }, function (err) {
+    fail(err, 'conexao', deviceName);
+  });
+}
+
 function connect(acceptAll) {
   if (!isWebBluetoothAvailable()) {
     ui.hint.textContent = 'Este navegador não tem Web Bluetooth. Abra a página no Bluefy (iOS) ou no Chrome (Android/PC).';
@@ -371,55 +435,33 @@ function connect(acceptAll) {
     return;
   }
 
-  if (state.demo) stopDemo();
-  if (state.elm) {
-    state.running = false;
-    state.elm.disconnect().catch(function () {});
-    state.elm = null;
-  }
-
-  var step = 'lista';
-  var deviceName = '';
-
+  closeSession();
   setStatus('wait', 'Escolhendo aparelho');
 
   requestDevice(acceptAll).then(function (device) {
-    step = 'conexao';
-    deviceName = device.name || 'sem nome';
+    return openDevice(device);
+  }, function (err) {
+    fail(err, 'lista', '');
+  });
+}
 
-    var el = new Elm327();
+// Tenta o ultimo aparelho sem abrir a lista. Se o navegador nao guardar
+// aparelhos (Bluefy), abre a lista normal.
+function reconnectLast() {
+  if (!isWebBluetoothAvailable()) { connect(false); return; }
 
-    el.onLog = function (dir, text) { log(dir, text); };
-    el.onDisconnect = function () {
-      state.running = false;
-      clearValues();
-      setStatus('offline', 'Desconectado');
-      ui.protocol.textContent = '--';
-      log('info', 'Conexão BLE perdida.');
-      showOverlay('Conexão perdida. Ligue a ignição e tente de novo.', 'Reconectar');
-    };
+  closeSession();
+  setStatus('wait', 'Procurando o último');
 
-    setStatus('wait', 'Conectando ' + deviceName);
-    log('info', 'Aparelho escolhido: ' + deviceName);
-
-    return el.connect(device).then(function () {
-      startSession(el, deviceName);
-    });
-  }).catch(function (err) {
-    var name = err && err.name ? String(err.name) : '';
-    var msg = String(err && err.message ? err.message : err);
-    var code = err && err.code ? ' (código ' + err.code + ')' : '';
-
-    log('err', (step === 'conexao' ? 'conexao' : 'lista') + ': ' + name + ' ' + msg + code);
-    setStatus('offline', 'Falha');
-
-    var where = step === 'conexao'
-      ? 'Falha ao conectar em ' + deviceName
-      : 'Falha ao abrir a lista de aparelhos';
-
-    var detail = (name ? name + ': ' : '') + msg + code;
-
-    showOverlay(where + '<br><b>' + detail + '</b><br><br>' + hintFor(err), 'Tentar de novo');
+  rememberedDevice().then(function (device) {
+    if (!device) {
+      log('info', 'Sem aparelho guardado. Abrindo a lista.');
+      return connect(false);
+    }
+    log('info', 'Reconectando sem abrir a lista.');
+    return openDevice(device);
+  }, function () {
+    return connect(false);
   });
 }
 
@@ -472,6 +514,7 @@ setInterval(function () {
 /* ---------------- eventos ---------------- */
 
 ui.btnConnect.addEventListener('click', function () { connect(false); });
+ui.btnLast.addEventListener('click', reconnectLast);
 ui.btnAll.addEventListener('click', function () { connect(true); });
 ui.btnDemo.addEventListener('click', startDemo);
 
@@ -500,6 +543,7 @@ if (!isWebBluetoothAvailable()) {
 
 drawZone();
 render();
+drawLastButton();
 
 // Ajustes pelo console (Safari do Mac ou Web Inspector), para o teste no carro:
 //   __obd.probe('A1')        -> mostra a resposta crua do modo 06 para esse MID
@@ -529,5 +573,10 @@ window.__obd = {
     values.misfire = null;
     log('info', 'Total de falhas agora lê o MID ' + state.misfireMid + '.');
     render();
+  },
+  forget: function () {
+    forgetDevice();
+    drawLastButton();
+    log('info', 'Último aparelho apagado da memória.');
   }
 };
