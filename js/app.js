@@ -2,8 +2,8 @@
 // Mostra a temperatura do liquido em tamanho grande, as correcoes de mistura
 // (PIDs 06 e 08) e o total de falhas de combustao (modo 06, MID A1).
 
-import { PIDS, MISFIRE_MID, MISFIRE_FALLBACK, MISFIRE_TID } from './pids.js?v=8';
-import { Elm327, isWebBluetoothAvailable, requestDevice } from './elm327.js?v=8';
+import { PIDS, MISFIRE_MID, MISFIRE_FALLBACK, MISFIRE_TID } from './pids.js?v=10';
+import { Elm327, isWebBluetoothAvailable, requestDevice } from './elm327.js?v=10';
 
 var HEADER = '7E0';   // modulo do motor
 
