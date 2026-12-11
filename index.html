@@ -92,7 +92,7 @@
       <article class="tile">
         <div class="tileTop">
           <span class="k">Falhas de combustão</span>
-          <em>contas</em>
+          <em>histórico</em>
         </div>
         <span class="v" id="misfire">--</span>
         <div class="track"><i id="misfireBar"></i></div>
@@ -162,7 +162,7 @@
     // Linha de diagnostico: mostra a versao e se o navegador tem Web Bluetooth.
     function drawVer(extra) {
       if (!ver) return;
-      ver.textContent = 'v11 · Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
+      ver.textContent = 'v12 · Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
         (extra ? ' · ' + extra : '');
     }
 
@@ -214,6 +214,6 @@
   })();
 </script>
 
-<script type="module" src="js/app.js?v=11" onerror="window.__bootFail('não carregou js/app.js')"></script>
+<script type="module" src="js/app.js?v=12" onerror="window.__bootFail('não carregou js/app.js')"></script>
 </body>
 </html>
