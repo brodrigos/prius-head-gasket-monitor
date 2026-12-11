@@ -116,6 +116,7 @@
     o adaptador em Ajustes &gt; Bluetooth: a conexão é feita aqui.
   </p>
   <button id="btnConnect" type="button">Conectar Carista</button>
+  <button id="btnLast" class="ghost" type="button" style="display:none">Reconectar</button>
   <button id="btnAll" class="ghost" type="button">Procurar todos os BLE</button>
   <button id="btnDemo" class="ghost" type="button">Modo demonstração</button>
   <button id="btnTest" class="ghost" type="button">Teste BLE (sem filtro)</button>
@@ -161,7 +162,7 @@
     // Linha de diagnostico: mostra a versao e se o navegador tem Web Bluetooth.
     function drawVer(extra) {
       if (!ver) return;
-      ver.textContent = 'v10 · Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
+      ver.textContent = 'v11 · Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
         (extra ? ' · ' + extra : '');
     }
 
@@ -213,6 +214,6 @@
   })();
 </script>
 
-<script type="module" src="js/app.js?v=10" onerror="window.__bootFail('não carregou js/app.js')"></script>
+<script type="module" src="js/app.js?v=11" onerror="window.__bootFail('não carregou js/app.js')"></script>
 </body>
 </html>
