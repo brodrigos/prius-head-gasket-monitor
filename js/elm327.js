@@ -237,6 +237,7 @@ Elm327.prototype.receive = function (value) {
   }
 };
 
+// Escreve o comando. Tenta com resposta e, se o aparelho recusar, sem resposta.
 Elm327.prototype.writeLine = function (cmd) {
   var self = this;
   var ch = this.chWrite;
@@ -246,17 +247,25 @@ Elm327.prototype.writeLine = function (cmd) {
   for (var i = 0; i < cmd.length; i += 18) chunks.push(cmd.substr(i, 18));
   chunks[chunks.length - 1] += '\r';
 
+  var writeOne = function (part) {
+    var data = new Uint8Array(part.length);
+    for (var k = 0; k < part.length; k++) data[k] = part.charCodeAt(k);
+
+    var withResp = ch.writeValueWithResponse
+      ? ch.writeValueWithResponse(data)
+      : ch.writeValue(data);
+
+    return withResp.catch(function (err) {
+      if (!ch.writeValueWithoutResponse) throw err;
+      self.log('err', 'write com resposta falhou, tentando sem resposta');
+      return ch.writeValueWithoutResponse(data);
+    });
+  };
+
   var chain = Promise.resolve();
 
   chunks.forEach(function (part) {
-    chain = chain.then(function () {
-      var data = new Uint8Array(part.length);
-      for (var k = 0; k < part.length; k++) data[k] = part.charCodeAt(k);
-
-      if (ch.writeValueWithResponse) return ch.writeValueWithResponse(data);
-      if (ch.writeValueWithoutResponse) return ch.writeValueWithoutResponse(data);
-      return ch.writeValue(data);
-    });
+    chain = chain.then(function () { return writeOne(part); });
   });
 
   return chain.then(function () {
@@ -306,25 +315,80 @@ Elm327.prototype.pump = function () {
   });
 };
 
-// Sequencia de inicializacao do ELM327.
+// Texto curto de uma resposta, para caber na tela de erro.
+function tidy(text, max) {
+  var out = String(text || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!out) return '';
+  if (out.length > max) out = out.slice(0, max) + '…';
+  return out;
+}
+
+// Sequencia de inicializacao do ELM327. Guarda a resposta de cada comando e,
+// se os dados nao vierem, mostra no erro o que o adaptador respondeu.
 Elm327.prototype.init = function () {
   var self = this;
   this.ready = false;
 
-  return this.send('ATZ', 4000)
-    .then(function () {
-      self.header = null;  // ATZ devolve o header ao padrao
-      return sleep(1200);
+  var notes = [];
+  var answered = 0;
+
+  var at = function (cmd, ms) {
+    return self.send(cmd, ms).then(function (rx) {
+      var text = tidy(rx, 26);
+      if (text) answered += 1;
+      notes.push(cmd.replace(/ /g, ' ') + ': ' + (text || 'nada'));
+      return text;
+    });
+  };
+
+  // Ao ligar, o adaptador pode ignorar o primeiro comando. ATZ serve de teste
+  // e de reinicio.
+  var tryData = function (attempt) {
+    return self.send('0100', 12000).then(function (rx) {
+      var text = tidy(rx, 26);
+      if (text) answered += 1;
+      notes.push('0100: ' + (text || 'nada'));
+
+      var data = parsePayload(rx, 0x01, '00');
+      if (data && data.length >= 4) return true;
+      if (attempt >= 2) return false;
+
+      return sleep(1000).then(function () { return tryData(attempt + 1); });
+    });
+  };
+
+  return this.send('ATZ', 6000)
+    .then(function (rx) {
+      var text = tidy(rx, 26);
+      if (text) answered += 1;
+      notes.push('ATZ: ' + (text || 'nada'));
+      self.header = null;
+      return sleep(1600);
     })
     // O reset reinicia o adaptador: garante as notificacoes de novo.
     .then(function () { return self.chNotify.startNotifications(); })
-    .then(function () { return self.send('ATE0'); })
-    .then(function () { return self.send('ATL0'); })
-    .then(function () { return self.send('ATS0'); })
-    .then(function () { return self.send('ATSP0'); })
-    .then(function () { return self.send('0100', 5000); })
-    .then(function (rx) {
-      if (!rx) throw new Error('O carro não respondeu (ignição ligada?)');
+    .then(function () { return at('ATE0', 3000); })
+    .then(function () { return at('ATL0', 3000); })
+    .then(function () { return at('ATS0', 3000); })
+    .then(function () { return at('ATI', 3000); })
+    .then(function () { return at('ATSP0', 4000); })
+    .then(function () { return tryData(1); })
+    .then(function (ok) {
+      if (!ok) {
+        var tail = notes.slice(-4).join(' | ');
+        var msg;
+
+        if (answered === 0) {
+          msg = 'O adaptador não respondeu a nenhum comando. Feche o app Carista, ' +
+                'desligue e ligue a ignição e tente de novo. Teste: ' + tail;
+        } else {
+          msg = 'O carro não respondeu aos dados. Confira se a ignição está ligada ' +
+                '(no Prius, aperte o pedal do freio até aparecer READY). Teste: ' + tail;
+        }
+
+        self.log('err', msg);
+        throw new Error(msg);
+      }
       return self.send('ATDPN');
     })
     .then(function (proto) {
