@@ -30,21 +30,86 @@ export function isWebBluetoothAvailable() {
   return !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
 }
 
-// Abre a lista de aparelhos. O Bluefy (iOS) recusa a opcao "filters" e devolve
-// um erro numerico, por isso a lista sempre mostra todos os aparelhos BLE.
-// Se ele recusar tambem a lista de servicos, tenta sem ela.
+// Guarda o ultimo aparelho usado (id + nome) para reconectar sem lista.
+var STORE_KEY = 'prius.monitor.lastDevice';
+
+export function rememberDevice(device) {
+  if (!device) return;
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      id: device.id || '',
+      name: device.name || ''
+    }));
+  } catch (e) {}
+}
+
+export function lastDeviceInfo() {
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return null;
+    var saved = JSON.parse(raw);
+    if (!saved || (!saved.id && !saved.name)) return null;
+    return saved;
+  } catch (e) { return null; }
+}
+
+export function forgetDevice() {
+  try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+}
+
+// Aparelho ja autorizado, sem abrir a lista. So funciona onde existe
+// navigator.bluetooth.getDevices(). O Bluefy nao tem: devolve null.
+export function rememberedDevice() {
+  var saved = lastDeviceInfo();
+  if (!saved || !navigator.bluetooth.getDevices) return Promise.resolve(null);
+
+  return navigator.bluetooth.getDevices().then(function (list) {
+    var byId = null;
+    var byName = null;
+
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i];
+      if (saved.id && d.id === saved.id) byId = d;
+      var n = String(d.name || '').toLowerCase();
+      if (!byName && n.indexOf('carista') >= 0) byName = d;
+    }
+
+    return byId || byName || null;
+  }, function () { return null; });
+}
+
+function isCancel(err) {
+  var msg = String(err && err.message ? err.message : err).toLowerCase();
+  var name = err && err.name ? String(err.name) : '';
+  if (msg.indexOf('cancel') >= 0) return true;
+  if (name === 'NotFoundError' && msg.indexOf('no device') >= 0) return true;
+  return false;
+}
+
+// Abre a lista de aparelhos.
+// 1) Com filtro: mostra so o Carista (Chrome no Android e no PC).
+// 2) Sem filtro, com a lista de servicos (Bluefy recusa o filtro).
+// 3) Sem nada: o Bluefy tambem recusa a lista de servicos (erro 2).
+// Se o usuario fechar a lista, nao abre de novo.
 export function requestDevice(acceptAll) {
   var withServices = { acceptAllDevices: true, optionalServices: OPTIONAL_SERVICES };
+  var onlyCarista = {
+    filters: [{ namePrefix: 'Carista' }, { name: 'Carista OBD2' }],
+    optionalServices: OPTIONAL_SERVICES
+  };
 
-  return navigator.bluetooth.requestDevice(withServices).catch(function (err) {
-    var msg = String(err && err.message ? err.message : err).toLowerCase();
-    var name = err && err.name ? String(err.name) : '';
+  var openAll = function () {
+    return navigator.bluetooth.requestDevice(withServices).catch(function (err) {
+      if (isCancel(err)) throw err;
+      return navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+    });
+  };
 
-    // Usuario fechou a lista: nao abre de novo.
-    if (msg.indexOf('cancel') >= 0) throw err;
-    if (name === 'NotFoundError' && msg.indexOf('no device') >= 0) throw err;
+  if (acceptAll) return openAll();
 
-    return navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+  return navigator.bluetooth.requestDevice(onlyCarista).catch(function (err) {
+    if (isCancel(err)) throw err;
+    return openAll();
   });
 }
 
@@ -121,7 +186,7 @@ Elm327.prototype.log = function (dir, text) {
   this.onLog(dir, text);
 };
 
-// "0000fff2" -> "FFF2", para caber no log.
+// "0000fff2" -> "FFF2", para caber no log e na tela.
 function shortUuid(uuid) {
   var u = String(uuid).toLowerCase();
   if (u.length > 8 && u.indexOf('0000') === 0) return u.slice(4, 8).toUpperCase();
@@ -141,8 +206,8 @@ Elm327.prototype.connect = function (device) {
 };
 
 // Todos os pares notify/write de um servico. O Carista expoe mais de uma
-// caracteristica de escrita e so uma delas chega ao adaptador: por isso cada
-// par e testado depois.
+// caracteristica de escrita, e so uma delas chega ao adaptador: por isso os
+// pares sao testados um por um depois.
 Elm327.prototype.pairsFrom = function (chars) {
   var notifies = [];
   var writes = [];
@@ -446,7 +511,7 @@ Elm327.prototype.init = function () {
     return self.send(cmd, ms).then(function (rx) {
       var text = tidy(rx, 26);
       if (text) answered += 1;
-      notes.push(cmd + ': ' + (text || 'nada'));
+      notes.push(cmd.replace(/ /g, ' ') + ': ' + (text || 'nada'));
       return text;
     });
   };
