@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070a0e">
+<title>Vigia da junta — Prius</title>
+<style>
+@font-face{font-family:DSEG7;src:url(fonts/DSEG7Classic-Bold.woff) format("woff");font-weight:700;font-style:normal;font-display:swap}*{box-sizing:border-box}html,body{margin:0;padding:0;height:100%;background:#070a0e}:root{--line: rgba(255, 255, 255, .07);--text: #f2f7fc;--muted: #63788c;--faint: #3f5265;--ok: #2ee6a8;--warn: #ffb020;--hot: #ff4d5e;--cool: #4aa8ff;--accent: #eaf3fb;--gauge: #2ee6a8;--glow: rgba(46, 230, 168, .16)}body{font-family:-apple-system,BlinkMacSystemFont,Helvetica Neue,Helvetica,Arial,sans-serif;color:var(--text);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:radial-gradient(90% 120% at 8% -10%,#11202c,#070a0e00 60%),radial-gradient(80% 110% at 100% 110%,#0d1a22,#070a0e00 55%),#070a0e}#statusbar{flex:0 0 auto;display:flex;align-items:center;padding:7px 14px 3px;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}#statusbar .spacer{flex:1 1 auto}.dot{width:7px;height:7px;border-radius:50%;margin-right:7px;background:#253140}.dot.live{background:var(--ok);box-shadow:0 0 9px var(--ok)}.dot.wait{background:var(--warn);box-shadow:0 0 9px var(--warn)}.dot.offline{background:#253140}#statusText{color:#8fa6b9;white-space:nowrap}.chip{margin-left:8px;padding:2px 8px;border-radius:999px;background:#ffffff0a;border:1px solid rgba(255,255,255,.06);color:#6b8095;font-size:9px;letter-spacing:.08em;font-variant-numeric:tabular-nums}.chipbtn{font-family:inherit;-webkit-appearance:none;appearance:none}#panel{flex:1 1 auto;display:flex;flex-direction:row;min-height:0;padding:6px 12px 0}.temp{position:relative;flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:space-between;padding:12px 22px 16px;border:1px solid var(--line);border-radius:22px;background:radial-gradient(110% 130% at 14% -20%,var(--glow) 0%,rgba(0,0,0,0) 62%),linear-gradient(165deg,#0f1923,#080d13);overflow:hidden}.tempTop{display:flex;align-items:baseline;justify-content:space-between}.tempTop .label{font-size:11px;letter-spacing:.17em;text-transform:uppercase;color:var(--muted)}.tempTop .normal{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}.tempValue{display:flex;align-items:baseline;justify-content:center;line-height:.84}.tempValue span{font-family:DSEG7,monospace;font-size:44vh;font-weight:700;letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--accent);text-shadow:0 0 70px var(--glow)}.tempValue em{font-size:22px;font-style:normal;font-weight:600;color:var(--faint);margin-left:12px;letter-spacing:.06em}.gauge{position:relative;height:11px;border-radius:999px;background:#0e1720;box-shadow:inset 0 1px 2px #0009;overflow:hidden}.gauge .zone{position:absolute;top:0;bottom:0;border-radius:3px;background:#ffffff12}.gauge>i{position:relative;display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,rgba(255,255,255,.28),var(--gauge));-webkit-transition:width .15s linear;transition:width .15s linear}.temp.state-ok{--accent: #eaf3fb;--gauge: var(--ok);--glow: rgba(46, 230, 168, .16)}.temp.state-cool{--accent: var(--cool);--gauge: var(--cool);--glow: rgba(74, 168, 255, .16)}.temp.state-warm{--accent: var(--warn);--gauge: var(--warn);--glow: rgba(255, 176, 32, .18)}.temp.state-hot{--accent: var(--hot);--gauge: var(--hot);--glow: rgba(255, 77, 94, .22)}.side{flex:0 0 36%;display:flex;flex-direction:column;min-width:0;margin-left:10px}.tile{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-between;min-height:0;padding:9px 14px 10px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(165deg,#0e1620,#080d13);overflow:hidden}.tile+.tile{margin-top:8px}.tileTop{display:flex;align-items:baseline;justify-content:space-between}.tileTop .k{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}.tileTop em{font-size:9px;font-style:normal;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}.tile .v{font-family:DSEG7,monospace;font-size:26px;font-weight:700;line-height:1;letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--text)}.track{height:4px;border-radius:999px;background:#0e1720;overflow:hidden}.track>i{display:block;height:100%;width:0;border-radius:999px;background:var(--ok);-webkit-transition:width .15s linear;transition:width .15s linear}.hot{color:var(--hot)!important}.warm{color:var(--warn)!important}#alerts{flex:0 0 auto;padding:8px 12px 10px}.alert{margin:0;padding:8px 14px;border-radius:12px;font-size:12px;line-height:1.25;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid transparent}.alert+.alert{margin-top:6px}.alert.ok{background:#2ee6a80f;border-color:#2ee6a829;color:#4fbfa0;font-weight:500}.alert.hidden{display:none}.alert.warm{background:#ffb02017;border-color:#ffb02042;color:var(--warn)}.alert.hot{background:#ff4d5e1a;border-color:#ff4d5e4d;color:#ff6b78}@media (orientation: portrait){#panel{flex-direction:column}.temp{flex:1 1 auto;padding:10px 16px 14px;border-radius:18px}.tempValue span{font-size:36vw}.tempValue em{font-size:16px}.side{flex:0 0 auto;flex-direction:row;margin:8px 0 0}.tile{padding:8px 10px 9px}.tile+.tile{margin:0 0 0 8px}.tile .v{font-size:20px}.tileTop .k{font-size:8px;letter-spacing:.06em}.tileTop em{display:none}}#overlay{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 26px;background:#05080bf2;text-align:center}#overlay.hidden{display:none}#overlay h1{margin:0 0 8px;font-size:22px;letter-spacing:.01em}#overlay p{margin:0 0 16px;max-width:420px;font-size:13px;line-height:1.45;color:#8fa6b9}#overlay button{width:100%;max-width:320px;margin:4px 0;padding:13px 18px;border:0;border-radius:13px;background:var(--ok);color:#04120e;font-family:inherit;font-size:15px;font-weight:700;letter-spacing:.02em;-webkit-appearance:none;appearance:none}#overlay button:active{opacity:.8}#overlay button.ghost{background:transparent;border:1px solid var(--line);color:#8fa6b9;font-weight:600}#overlay .hint{margin:12px 0 0;font-size:11px;color:#55697c}@media (orientation: landscape) and (max-height: 400px){#overlay h1{font-size:18px}#overlay p{margin-bottom:10px;font-size:12px}#overlay button{padding:10px 16px;font-size:14px}#overlay .hint{margin-top:8px}}#logPanel{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;background:#05070a}#logPanel.open{display:flex}.loghead{display:flex;align-items:center;padding:12px 14px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}.loghead span{flex:1 1 auto}#log{flex:1 1 auto;margin:0;padding:10px 12px;overflow-y:auto;-webkit-overflow-scrolling:touch;font-family:Menlo,Courier New,monospace;font-size:10px;line-height:1.5;color:#6d8497;white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text}#log .cmd{color:#7ee0c4}#log .err{color:var(--hot)}
+
+</style>
+<style>
+  /* Aviso de falha de carregamento e rolagem do overlay. */
+  #overlay { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #overlay > :first-child { margin-top: auto; }
+  #overlay > :last-child { margin-bottom: auto; }
+
+  .bootError { display: none; }
+
+  .bootError.show {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 77, 94, .12);
+    border: 1px solid rgba(255, 77, 94, .35);
+    color: #ff8b95;
+    font-size: 11px;
+    line-height: 1.35;
+    text-align: left;
+    word-break: break-word;
+  }
+
+  #ver {
+    margin: 10px 0 0;
+    font-size: 10px;
+    letter-spacing: .06em;
+    color: #55697c;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <header id="statusbar">
+    <span id="connDot" class="dot offline"></span>
+    <span id="statusText">Desconectado</span>
+    <span class="spacer"></span>
+    <span id="protocol" class="chip">--</span>
+    <span id="fps" class="chip">-- fps</span>
+    <button id="btnLog" class="chip chipbtn" type="button">log</button>
+  </header>
+
+  <main id="panel">
+
+    <section class="temp" id="tempCard">
+      <div class="tempTop">
+        <span class="label">Líquido de arrefecimento</span>
+        <span class="normal">normal 88 a 92</span>
+      </div>
+
+      <div class="tempValue"><span id="coolant">--</span><em>°C</em></div>
+
+      <div class="gauge">
+        <span class="zone" id="zone"></span>
+        <i id="coolantBar"></i>
+      </div>
+    </section>
+
+    <aside class="side">
+      <article class="tile">
+        <div class="tileTop">
+          <span class="k">Mistura curta</span>
+          <em>%</em>
+        </div>
+        <span class="v" id="stft">--</span>
+        <div class="track"><i id="stftBar"></i></div>
+      </article>
+
+      <article class="tile">
+        <div class="tileTop">
+          <span class="k">Mistura longa</span>
+          <em>%</em>
+        </div>
+        <span class="v" id="ltft">--</span>
+        <div class="track"><i id="ltftBar"></i></div>
+      </article>
+
+      <article class="tile">
+        <div class="tileTop">
+          <span class="k">Falhas de combustão</span>
+          <em>histórico</em>
+        </div>
+        <span class="v" id="misfire">--</span>
+        <div class="track"><i id="misfireBar"></i></div>
+      </article>
+    </aside>
+
+  </main>
+
+  <div id="alerts">
+    <p class="alert ok" id="alertOk">Vigia ativo — sem alertas</p>
+    <div id="alertList"></div>
+  </div>
+
+</div>
+
+<div id="overlay">
+  <div id="bootError" class="bootError"></div>
+  <h1>Vigia da junta</h1>
+  <p id="overlayMsg">
+    Prius 2015. Gire o telefone para a horizontal. Ligue a ignição e não pareie
+    o adaptador em Ajustes &gt; Bluetooth: a conexão é feita aqui.
+  </p>
+  <button id="btnConnect" type="button">Conectar Carista</button>
+  <button id="btnLast" class="ghost" type="button" style="display:none">Reconectar</button>
+  <button id="btnAll" class="ghost" type="button">Procurar todos os BLE</button>
+  <button id="btnDemo" class="ghost" type="button">Modo demonstração</button>
+  <p class="hint" id="hint">Se o botão não funcionar, abra esta página no navegador Bluefy.</p>
+  <p id="ver">versão</p>
+</div>
+
+<div id="logPanel">
+  <div class="loghead">
+    <span>Log</span>
+    <button id="btnCloseLog" class="chip chipbtn" type="button">fechar</button>
+  </div>
+  <pre id="log"></pre>
+</div>
+
+<script>
+  // Aviso visível quando o painel nao inicia. Sem isto, um erro de script
+  // deixa os botoes sem resposta e nada aparece na tela.
+  (function () {
+    var box = document.getElementById('bootError');
+    var ver = document.getElementById('ver');
+
+    function show(text) {
+      if (!box) return;
+      box.className = 'bootError show';
+      box.textContent = text;
+    }
+
+    window.__bootFail = function (msg) { show('Falha: ' + msg); };
+
+    window.addEventListener('error', function (ev) {
+      var file = ev.filename ? ev.filename.split('/').pop() : '';
+      show('Erro de script: ' + (ev.message || 'desconhecido') +
+           (file ? ' (' + file + ':' + ev.lineno + ')' : ''));
+    });
+
+    window.addEventListener('unhandledrejection', function (ev) {
+      var r = ev.reason;
+      show('Erro: ' + (r && r.message ? r.message : String(r)));
+    });
+
+    // Linha de diagnostico: mostra a versao e se o navegador tem Web Bluetooth.
+    function drawVer(extra) {
+      if (!ver) return;
+      ver.textContent = 'v12 único · Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
+        (extra ? ' · ' + extra : '');
+    }
+
+    drawVer('');
+
+    if (navigator.bluetooth && navigator.bluetooth.getAvailability) {
+      try {
+        navigator.bluetooth.getAvailability().then(function (ok) {
+          drawVer('Bluetooth disponível: ' + (ok ? 'sim' : 'não'));
+        }, function () {
+          drawVer('');
+        });
+      } catch (e) {
+        drawVer('');
+      }
+    }
+
+    // Teste isolado: abre a lista sem filtro e sem optionalServices.
+    var testBtn = document.getElementById('btnTest');
+    if (testBtn) {
+      testBtn.addEventListener('click', function () {
+        if (!navigator.bluetooth) { show('Sem Web Bluetooth neste navegador.'); return; }
+        show('Abrindo a lista sem filtro…');
+        try {
+          navigator.bluetooth.requestDevice({ acceptAllDevices: true }).then(function (d) {
+            show('Teste OK: escolheu ' + (d.name || 'sem nome'));
+          }, function (e) {
+            show('Teste falhou: ' + (e && e.name ? e.name + ' — ' : '') +
+                 (e && e.message ? e.message : String(e)));
+          });
+        } catch (e) {
+          show('Teste falhou: ' + (e && e.message ? e.message : String(e)));
+        }
+      });
+    }
+
+    var diagBtn = document.getElementById('btnDiag');
+    if (diagBtn) {
+      diagBtn.addEventListener('click', function () {
+        window.location.href = 'diag.html?v=11';
+      });
+    }
+
+    setTimeout(function () {
+      if (window.__obd) return;
+      show('O painel não iniciou. Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
+           '. Navegador: ' + navigator.userAgent);
+    }, 2500);
+  })();
+</script>
+
+<script>
+(()=>{var S=[{pid:"05",key:"coolant",bytes:1,min:40,max:130,decimals:0,decode:function(e){return e[0]-40}},{pid:"06",key:"stft",bytes:1,min:-25,max:25,decimals:1,decode:function(e){return e[0]/1.28-100}},{pid:"08",key:"ltft",bytes:1,min:-25,max:25,decimals:1,decode:function(e){return e[0]/1.28-100}}],k="A1",U=["A2","A3","A4","A5"],V=12;var q=[65520,65504,6384,"0000fff0-0000-1000-8000-00805f9b34fb","0000ffe0-0000-1000-8000-00805f9b34fb","000018f0-0000-1000-8000-00805f9b34fb"],te=["0000fff0-0000-1000-8000-00805f9b34fb","0000ffe0-0000-1000-8000-00805f9b34fb","000018f0-0000-1000-8000-00805f9b34fb"],W=["NODATA","NO DATA","UNABLE","CANERROR","BUSINIT","BUFFERFULL","ERROR","STOPPED","?"];function L(){return!!(navigator.bluetooth&&navigator.bluetooth.requestDevice)}var P="prius.monitor.lastDevice";function H(e){if(e)try{localStorage.setItem(P,JSON.stringify({id:e.id||"",name:e.name||""}))}catch(t){}}function O(){try{var e=localStorage.getItem(P);if(!e)return null;var t=JSON.parse(e);return!t||!t.id&&!t.name?null:t}catch(n){return null}}function z(){try{localStorage.removeItem(P)}catch(e){}}function K(){var e=O();return!e||!navigator.bluetooth.getDevices?Promise.resolve(null):navigator.bluetooth.getDevices().then(function(t){for(var n=null,r=null,o=0;o<t.length;o++){var i=t[o];e.id&&i.id===e.id&&(n=i);var a=String(i.name||"").toLowerCase();!r&&a.indexOf("carista")>=0&&(r=i)}return n||r||null},function(){return null})}function _(e){var t=String(e&&e.message?e.message:e).toLowerCase(),n=e&&e.name?String(e.name):"";return t.indexOf("cancel")>=0||n==="NotFoundError"&&t.indexOf("no device")>=0}function j(e){var t={acceptAllDevices:!0,optionalServices:q},n={filters:[{namePrefix:"Carista"},{name:"Carista OBD2"}],optionalServices:q},r=function(){return navigator.bluetooth.requestDevice(t).catch(function(o){if(_(o))throw o;return navigator.bluetooth.requestDevice({acceptAllDevices:!0})})};return e?r():navigator.bluetooth.requestDevice(n).catch(function(o){if(_(o))throw o;return r()})}function N(e){return new Promise(function(t){setTimeout(t,e)})}function E(e,t,n){if(!e)return null;for(var r=String(e).toUpperCase(),o=0;o<W.length;o++)if(r.indexOf(W[o])>=0)return null;for(var i=[],a=r.split(/\r\n|\r|\n/),l=0;l<a.length;l++){var h=a[l].replace(/^\s+|\s+$/g,"");if(h){var p=h.match(/^[0-9A-F]{1,2}\s*:(.*)$/);if(p&&(h=p[1]),!!/^[0-9A-F\s]+$/.test(h)){var d=h.replace(/[^0-9A-F]/g,"");if(!(d.length<2)){d.length%2&&(d=d.substr(0,d.length-1));for(var g=0;g+1<d.length;g+=2)i.push(parseInt(d.substr(g,2),16))}}}}for(var x=t+64,y=0;y+1<i.length;y++)if(i[y]===x&&i[y+1]===parseInt(n,16))return i.slice(y+2);return null}function ne(e){var t=String(e).match(/([0-9]+)\.([0-9]+)\s*V/);return t?parseFloat(t[0]):null}function v(){this.device=null,this.server=null,this.chNotify=null,this.chWrite=null,this.buf="",this.queue=[],this.busy=!1,this.finish=null,this.protocol="",this.header=null,this.idle=null,this.onValue=null,this.rxText="",this.ready=!1,this.onLog=function(){},this.onDisconnect=function(){}}v.prototype.log=function(e,t){this.onLog(e,t)};function B(e){var t=String(e).toLowerCase();return t.length>8&&t.indexOf("0000")===0?t.slice(4,8).toUpperCase():t.toUpperCase()}v.prototype.connect=function(e){var t=this;return this.device=e,e.addEventListener("gattserverdisconnected",function(){t.ready=!1,t.onDisconnect()}),this.openGatt()};v.prototype.pairsFrom=function(e){for(var t=[],n=[],r=0;r<e.length;r++){var o=e[r].properties||{};(o.notify||o.indicate)&&t.push(e[r]),(o.write||o.writeWithoutResponse)&&n.push(e[r])}for(var i=[],a=0;a<n.length;a++)for(var l=0;l<t.length;l++)i.push({write:n[a],notify:t[l]});return i};v.prototype.attachPair=function(e){var t=this;return this.onValue&&this.chNotify&&this.chNotify.removeEventListener("characteristicvaluechanged",this.onValue),this.chNotify=e.notify,this.chWrite=e.write,this.buf="",this.rxText="",this.idle&&(clearTimeout(this.idle),this.idle=null),this.onValue||(this.onValue=function(n){t.receive(n.target.value)}),this.chNotify.addEventListener("characteristicvaluechanged",this.onValue),this.chNotify.startNotifications().then(function(){return!0},function(n){return t.log("err","notify: "+String(n&&n.message?n.message:n)),!1})};v.prototype.probePair=function(e,t){var n=this;if(t>=e.length)return n.log("err","Nenhum par respondeu ao ATI. Usando o primeiro mesmo assim."),n.attachPair(e[0]).then(function(){return n.init()});var r=e[t],o=B(r.write.uuid)+" → "+B(r.notify.uuid),i=function(){return n.probePair(e,t+1)};return n.attachPair(r).then(function(){return n.log("info","Testando "+o),n.writeLine("ATI")}).then(function(){return N(1400)}).then(function(){var a=String(n.rxText).toUpperCase();return a.indexOf("ELM")>=0||a.indexOf("OK")>=0||a.indexOf(">")>=0?(n.log("info","Par serial: "+o),n.init()):(n.log("info","Sem resposta em "+o+"."),i())},function(a){return n.log("err","Falha em "+o+": "+String(a&&a.message?a.message:a)),i()})};v.prototype.openGatt=function(){var e=this;this.buf="";var t=function(n,r){return r.getCharacteristics().then(function(o){return n.concat(e.pairsFrom(o))},function(){return n})};return this.device.gatt.connect().then(function(n){return e.server=n,n.getPrimaryServices().then(function(r){return r},function(){return[]})}).then(function(n){for(var r=[],o=0;o<n.length;o++)r.push(n[o].uuid);e.log("info","Serviços: "+(r.length?r.join(", "):"nenhum"));var i=["fff0","ffe0","18f0"],a=["1800","1801","180a","180f"],l=function(d,g){for(var x=String(d).toLowerCase(),y=0;y<g.length;y++)if(x.indexOf(g[y])===0)return!0;return!1},h=[];n.forEach(function(d){l(d.uuid,i)&&h.push(d)}),n.forEach(function(d){!l(d.uuid,i)&&!l(d.uuid,a)&&h.push(d)});var p=Promise.resolve([]);return h.forEach(function(d){p=p.then(function(g){return t(g,d)})}),te.forEach(function(d){p=p.then(function(g){return e.server.getPrimaryService(d).then(function(x){return t(g,x)},function(){return g})})}),p}).then(function(n){var r={},o=[];if(n.forEach(function(i){var a=B(i.write.uuid)+">"+B(i.notify.uuid);r[a]||(r[a]=!0,o.push(i))}),e.log("info","Pares notify/write: "+o.length),!o.length)throw new Error("Característica serial não encontrada neste aparelho");return e.probePair(o,0)})};v.prototype.receive=function(e){for(var t="",n=new Uint8Array(e.buffer),r=0;r<n.length;r++){var o=n[r];(o>=32&&o<127||o===13||o===10||o===62)&&(t+=String.fromCharCode(o))}if(this.buf+=t,this.rxText+=t,this.buf.indexOf(">")>=0){var i=this.buf.split(">")[0];this.buf="",this.idle&&(clearTimeout(this.idle),this.idle=null),this.log("<",i.replace(/[\r\n]+/g," ").replace(/\s+/g," ").trim()),this.finish&&this.finish(i);return}var a=this;this.idle&&clearTimeout(this.idle),this.idle=setTimeout(function(){if(a.idle=null,!!a.buf){var l=a.buf;a.buf="",a.log("<",l.replace(/[\r\n]+/g," ").replace(/\s+/g," ").trim()),a.finish&&a.finish(l)}},1200)};v.prototype.writeLine=function(e){for(var t=this,n=this.chWrite,r=[],o=0;o<e.length;o+=18)r.push(e.substr(o,18));r[r.length-1]+="\r";var i=function(l){for(var h=new Uint8Array(l.length),p=0;p<l.length;p++)h[p]=l.charCodeAt(p);var d=n.writeValueWithResponse?n.writeValueWithResponse(h):n.writeValue(h);return d.catch(function(g){if(!n.writeValueWithoutResponse)throw g;return t.log("err","write com resposta falhou, tentando sem resposta"),n.writeValueWithoutResponse(h)})},a=Promise.resolve();return r.forEach(function(l){a=a.then(function(){return i(l)})}),a.then(function(){t.log(">",e)})};v.prototype.send=function(e,t){var n=this;return new Promise(function(r){n.queue.push({cmd:e,resolve:r,timeout:t||2500}),n.pump()})};v.prototype.pump=function(){if(!this.busy){var e=this.queue.shift();if(e){var t=this,n=!1;this.busy=!0,this.buf="";var r=function(i){n||(n=!0,clearTimeout(o),t.idle&&(clearTimeout(t.idle),t.idle=null),t.finish=null,t.busy=!1,e.resolve(i||""),t.pump())},o=setTimeout(function(){t.log("err","timeout "+e.cmd),r("")},e.timeout);this.finish=r,this.writeLine(e.cmd).catch(function(i){t.log("err",String(i&&i.message?i.message:i)),r("")})}}};function T(e,t){var n=String(e||"").replace(/[\r\n]+/g," ").replace(/\s+/g," ").trim();return n?(n.length>t&&(n=n.slice(0,t)+"…"),n):""}v.prototype.init=function(){var e=this;this.ready=!1;var t=[],n=0,r=function(i,a){return e.send(i,a).then(function(l){var h=T(l,26);return h&&(n+=1),t.push(i.replace(/ /g," ")+": "+(h||"nada")),h})},o=function(i){return e.send("0100",12e3).then(function(a){var l=T(a,26);l&&(n+=1),t.push("0100: "+(l||"nada"));var h=E(a,1,"00");return h&&h.length>=4?!0:i>=2?!1:N(1e3).then(function(){return o(i+1)})})};return this.send("ATZ",6e3).then(function(i){var a=T(i,26);return a&&(n+=1),t.push("ATZ: "+(a||"nada")),e.header=null,N(1600)}).then(function(){return e.chNotify.startNotifications()}).then(function(){return r("ATE0",3e3)}).then(function(){return r("ATL0",3e3)}).then(function(){return r("ATS0",3e3)}).then(function(){return r("ATI",3e3)}).then(function(){return r("ATSP0",4e3)}).then(function(){return o(1)}).then(function(i){if(!i){var a=t.slice(-4).join(" | "),l;throw n===0?l="O adaptador não respondeu a nenhum comando. Feche o app Carista, desligue e ligue a ignição e tente de novo. Teste: "+a:l="O carro não respondeu aos dados. Confira se a ignição está ligada (no Prius, aperte o pedal do freio até aparecer READY). Teste: "+a,e.log("err",l),new Error(l)}return e.send("ATDPN")}).then(function(i){return e.protocol=String(i).replace(/[^0-9A]/gi,"")||"auto",e.ready=!0,e.log("info","Protocolo: "+e.protocol),!0})};v.prototype.setHeader=function(e){var t=this;return!e||this.header===e?Promise.resolve(!0):this.send("ATSH "+e,1500).then(function(n){return/OK/i.test(n)?(t.header=e,!0):(t.header=null,!1)})};v.prototype.readExt=function(e,t,n,r){var o=this,i=("0"+t.toString(16).toUpperCase()).slice(-2)+n;return this.setHeader(e).then(function(){return o.send(i,r||3e3)}).then(function(a){return E(a,t,n)})};function re(e,t){if(!e)return null;for(var n=0;n+1<e.length;n++)if(e[n]===t){var r=e[n+1];return r>=32?n+3>=e.length?null:e[n+2]*256+e[n+3]:n+2>=e.length?null:e[n+2]}return null}v.prototype.readMode06=function(e,t,n,r){var o=this,i="06"+String(t).toUpperCase();return this.setHeader(e).then(function(){return o.send(i,r||4e3)}).then(function(a){return re(E(a,6,t),n)})};v.prototype.readVoltage=function(){var e=this;return this.send("ATRV").then(function(t){return ne(t)})};v.prototype.readPid=function(e){var t=this;return this.send("01"+e,2e3).then(function(n){return E(n,1,e)})};v.prototype.disconnect=function(){var e=this;return this.ready=!1,!this.device||!this.device.gatt||!this.device.gatt.connected?Promise.resolve():this.device.gatt.disconnect()};var w="7E0",m={coolant:{hot:100,warn:95,cool:60,drop:8},trim:{alarm:20,warn:10},misfire:{alarm:40,warn:10,scale:40}},F={};S.forEach(function(e){F[e.key]=e});var u={elm:null,running:!1,demo:!1,tid:V,misfireMid:k,misfireByCyl:!1,supported:null,cycles:0,updates:0,logLines:0,drop:null},f={coolant:null,stft:null,ltft:null,misfire:null},A=null,s={dot:document.getElementById("connDot"),status:document.getElementById("statusText"),protocol:document.getElementById("protocol"),fps:document.getElementById("fps"),overlay:document.getElementById("overlay"),overlayMsg:document.getElementById("overlayMsg"),hint:document.getElementById("hint"),btnConnect:document.getElementById("btnConnect"),btnLast:document.getElementById("btnLast"),btnAll:document.getElementById("btnAll"),btnDemo:document.getElementById("btnDemo"),btnLog:document.getElementById("btnLog"),btnCloseLog:document.getElementById("btnCloseLog"),logPanel:document.getElementById("logPanel"),log:document.getElementById("log"),tempCard:document.getElementById("tempCard"),zone:document.getElementById("zone"),alertOk:document.getElementById("alertOk"),alertList:document.getElementById("alertList"),coolant:document.getElementById("coolant"),coolantBar:document.getElementById("coolantBar"),stft:document.getElementById("stft"),stftBar:document.getElementById("stftBar"),ltft:document.getElementById("ltft"),ltftBar:document.getElementById("ltftBar"),misfire:document.getElementById("misfire"),misfireBar:document.getElementById("misfireBar")};function b(e,t){s.dot.className="dot "+e,s.status.textContent=t}function c(e,t){var n=document.createElement("span");e===">"?n.className="cmd":e==="err"&&(n.className="err");var r=new Date,o=("0"+r.getHours()).slice(-2),i=("0"+r.getMinutes()).slice(-2),a=("0"+r.getSeconds()).slice(-2);n.textContent=o+":"+i+":"+a+" "+(e?e+" ":"")+t+`
+`,s.log.appendChild(n),u.logLines+=1,u.logLines>220&&(s.log.removeChild(s.log.firstChild),u.logLines-=1),s.log.scrollTop=s.log.scrollHeight}function D(e){return Math.max(0,Math.min(100,e))}function oe(){var e=F.coolant,t=f.coolant;if(t===null){s.coolant.textContent="--",s.tempCard.className="temp state-ok",s.coolantBar.style.width="0%";return}s.coolant.textContent=String(Math.round(t)),s.coolantBar.style.width=D((t-e.min)/(e.max-e.min)*100)+"%",t>=m.coolant.hot?s.tempCard.className="temp state-hot":t>=m.coolant.warn?s.tempCard.className="temp state-warm":t<m.coolant.cool?s.tempCard.className="temp state-cool":s.tempCard.className="temp state-ok"}function ie(){var e=F.coolant,t=e.max-e.min,n=D((88-e.min)/t*100),r=D(4/t*100);s.zone.style.left=n+"%",s.zone.style.width=Math.max(1.5,r)+"%"}function Y(e,t,n,r){if(n===null){e.textContent=r?"n/s":"--",e.className="v",t.style.width="0%",t.style.marginLeft="50%";return}e.textContent=n.toFixed(1);var o=Math.abs(n);e.className="v"+(o>=m.trim.alarm?" hot":o>=m.trim.warn?" warm":"");var i=Math.min(50,o/m.trim.alarm*50);t.style.width=i+"%",t.style.marginLeft=(n<0?50-i:50)+"%",t.style.background=o>=m.trim.alarm?"#ff4d5e":o>=m.trim.warn?"#ffb020":"#2ee6a8"}function ae(){var e=f.misfire;if(e===null){s.misfire.textContent="--",s.misfire.className="v",s.misfireBar.style.width="0%",s.misfireBar.style.background="#2ee6a8";return}s.misfire.textContent=String(e),e>=m.misfire.alarm?s.misfire.className="v hot":e>=m.misfire.warn?s.misfire.className="v warm":s.misfire.className="v",s.misfireBar.style.width=D(e/m.misfire.scale*100)+"%",s.misfireBar.style.background=e>=m.misfire.alarm?"#ff4d5e":e>=m.misfire.warn?"#ffb020":"#2ee6a8"}function ue(){var e=[],t=f.coolant;return t!==null&&(t>=m.coolant.hot?e.push({level:"hot",text:"Líquido a "+Math.round(t)+" °C. Encoste e desligue o motor."}):t>=m.coolant.warn&&e.push({level:"warm",text:"Líquido a "+Math.round(t)+" °C. Acima do normal (88 a 92 °C)."})),u.drop&&Date.now()-u.drop.at<6e4&&e.push({level:"warm",text:"Queda de "+Math.round(u.drop.value)+" °C de uma vez. Pode ser bolha de ar ou perda de líquido."}),f.misfire!==null&&f.misfire>=m.misfire.warn&&e.push({level:f.misfire>=m.misfire.alarm?"hot":"warm",text:"Falhas de combustão: "+f.misfire+" contadas pelo carro (histórico). Confira a frio."}),f.stft!==null&&Math.abs(f.stft)>=m.trim.warn&&e.push({level:Math.abs(f.stft)>=m.trim.alarm?"hot":"warm",text:"Mistura curto prazo em "+f.stft.toFixed(1)+" %."}),f.ltft!==null&&Math.abs(f.ltft)>=m.trim.warn&&e.push({level:Math.abs(f.ltft)>=m.trim.alarm?"hot":"warm",text:"Mistura longo prazo em "+f.ltft.toFixed(1)+" %."}),e.slice(0,2)}function se(){var e=ue();for(s.alertOk.className=e.length?"alert ok hidden":"alert ok";s.alertList.firstChild;)s.alertList.removeChild(s.alertList.firstChild);e.forEach(function(t){var n=document.createElement("p");n.className="alert "+t.level,n.textContent=t.text,s.alertList.appendChild(n)})}function C(){var e=u.supported||{};oe(),Y(s.stft,s.stftBar,f.stft,e["06"]===!1),Y(s.ltft,s.ltftBar,f.ltft,e["08"]===!1),ae(),se()}function Z(e){if(!u.misfireByCyl)return e.readMode06(w,u.misfireMid,u.tid,3e3).then(function(o){return o!==null?o:(u.misfireByCyl=!0,c("info","MID "+u.misfireMid+" sem resposta. Soma dos cilindros a partir de agora."),Z(e))},function(){return null});var t=0,n=!1,r=Promise.resolve();return U.forEach(function(o){r=r.then(function(){return e.readMode06(w,o,u.tid,2500).then(function(i){i!==null&&(t+=i,n=!0)},function(){})})}),r.then(function(){return n?t:null})}function R(e){var t=String(e||"").replace(/[\r\n]+/g," ").replace(/\s+/g," ").trim();return t||"nada"}function le(e){return e.readExt(w,1,"00",5e3).then(function(t){if(!(!t||t.length<4)){var n={};S.forEach(function(o){var i=parseInt(o.pid,16);n[o.pid]=(t[i-1>>3]&128>>(i-1&7))!==0}),u.supported=n;var r=S.map(function(o){return o.key+(n[o.pid]?" sim":" não")});c("info","O carro informa: "+r.join(", ")+"."),C()}},function(){})}function fe(e,t){var n=u.cycles<2,r=n?4500:2200;return e.setHeader(w).then(function(){return e.send("01"+t.pid,r)}).then(function(o){n&&c("info","01"+t.pid+" -> "+R(o));var i=E(o,1,t.pid);return i||t.pid!=="08"||u.cycles>2?i:e.send("01"+t.pid,5e3).then(function(a){return c("info","01"+t.pid+" (2ª tentativa) -> "+R(a)),E(a,1,t.pid)})})}function $(e){if(!(!u.running||u.elm!==e)){var t=function(){return u.running&&u.elm===e},n=Promise.resolve();S.forEach(function(r){n=n.then(function(){if(t()&&!(u.supported&&u.supported[r.pid]===!1))return fe(e,r).then(function(o){if(!(!o||o.length<r.bytes)){var i=r.decode(o);if(r.key==="coolant"){var a=f.coolant;a!==null&&a-i>=m.coolant.drop&&(u.drop={value:a-i,at:Date.now()})}f[r.key]=i}},function(){})})}),n=n.then(function(){if(t()&&u.cycles===0)return le(e)}),n=n.then(function(){if(t())return Z(e).then(function(r){r!==null&&(f.misfire=r)},function(){})}),n.then(function(){t()&&(u.updates+=1,u.cycles+=1,C(),setTimeout(function(){$(e)},40))})}}function ce(e,t){u.elm=e,u.running=!0,u.cycles=0,s.overlay.className="hidden",b("live",t),s.protocol.textContent=e.protocol||"auto",c("info","Vigia: arrefecimento, mistura e falhas (modo 06, MID "+u.misfireMid+")."),c("info","O modo 06 mostra contagens guardadas pelo carro, não uma falha agora."),$(e)}function G(e,t){s.overlayMsg.innerHTML=e,s.btnConnect.textContent=t||"Conectar Carista",s.overlay.className=""}function de(){f.coolant=null,f.stft=null,f.ltft=null,f.misfire=null,u.drop=null,C()}function me(e){var t=e&&e.name?String(e.name):"",n=String(e&&e.message?e.message:e).toLowerCase();return t==="NotFoundError"?"O navegador não achou nenhum adaptador. Ligue o Bluetooth do iPhone e tente de novo.":t==="SecurityError"||t==="NotAllowedError"?"O iPhone bloqueou o Bluetooth para este navegador. Abra Ajustes > Bluefy e ligue o Bluetooth.":t==="NotSupportedError"?"Este navegador não tem Web Bluetooth. Abra a página no Bluefy.":t==="NetworkError"?"A conexão caiu no meio. Aproxime o telefone do adaptador e tente de novo.":n.indexOf("cancel")>=0?"A lista fechou sem escolha. Toque em Tentar de novo e escolha o Carista na lista.":"Se a lista de aparelhos abriu e você não escolheu nenhum, toque em Tentar de novo. Se não abriu, confira: Bluetooth do iPhone ligado, ignição ligada, e o adaptador não pareado em Ajustes > Bluetooth."}function M(){var e=O();if(!e){s.btnLast.style.display="none";return}s.btnLast.textContent="Reconectar "+(e.name||"Carista"),s.btnLast.style.display=""}function J(){u.demo&&ee(),u.elm&&(u.running=!1,u.elm.disconnect().catch(function(){}),u.elm=null)}function Q(e,t,n){var r=e&&e.name?String(e.name):"",o=String(e&&e.message?e.message:e),i=e&&e.code?" (código "+e.code+")":"";c("err",(t==="conexao"?"conexao":"lista")+": "+r+" "+o+i),b("offline","Falha");var a=t==="conexao"?"Falha ao conectar em "+n:"Falha ao abrir a lista de aparelhos",l=(r?r+": ":"")+o+i;G(a+"<br><b>"+l+"</b><br><br>"+me(e),"Tentar de novo")}function X(e){var t=e.name||"sem nome",n=new v;return n.onLog=function(r,o){c(r,o)},n.onDisconnect=function(){u.running=!1,de(),b("offline","Desconectado"),s.protocol.textContent="--",c("info","Conexão BLE perdida."),G("Conexão perdida. Ligue a ignição e tente de novo.","Reconectar"),M()},H(e),b("wait","Conectando "+t),c("info","Aparelho: "+t),n.connect(e).then(function(){ce(n,t),M()},function(r){Q(r,"conexao",t)})}function I(e){if(!L()){s.hint.textContent="Este navegador não tem Web Bluetooth. Abra a página no Bluefy (iOS) ou no Chrome (Android/PC).",b("offline","Sem Web Bluetooth");return}J(),b("wait","Escolhendo aparelho"),j(e).then(function(t){return X(t)},function(t){Q(t,"lista","")})}function he(){if(!L()){I(!1);return}J(),b("wait","Procurando o último"),K().then(function(e){return e?(c("info","Reconectando sem abrir a lista."),X(e)):(c("info","Sem aparelho guardado. Abrindo a lista."),I(!1))},function(){return I(!1)})}function ee(){u.demo=!1,u.running=!1,A&&clearTimeout(A),A=null}function ve(){ee(),u.demo=!0,u.running=!0;var e=0;s.overlay.className="hidden",b("live","DEMO"),s.protocol.textContent="sim",c("info","Modo demonstração: valores simulados, sem carro.");var t=function(){u.demo&&(e+=.2,f.coolant=88.5+2.5*Math.sin(e*.12),f.stft=3.4*Math.sin(e*.6),f.ltft=4.2+1.4*Math.sin(e*.08),f.misfire=Math.floor(e*1.4),u.updates+=1,C(),A=setTimeout(t,200))};t()}setInterval(function(){s.fps.textContent=u.updates+" fps",u.updates=0},1e3);s.btnConnect.addEventListener("click",function(){I(!1)});s.btnLast.addEventListener("click",he);s.btnAll.addEventListener("click",function(){I(!0)});s.btnDemo.addEventListener("click",ve);s.btnLog.addEventListener("click",function(){s.logPanel.className="open"});s.btnCloseLog.addEventListener("click",function(){s.logPanel.className=""});document.addEventListener("visibilitychange",function(){document.hidden?c("info","Pausa: página em segundo plano."):u.running&&!u.demo&&c("info","Voltou ao primeiro plano.")});window.addEventListener("error",function(e){c("err","Erro de script: "+e.message)});L()||(s.hint.textContent="Este navegador não tem Web Bluetooth. Abra a página no Bluefy ou use Modo demonstração.");ie();C();M();window.__obd={state:u,values:f,log:c,render:C,probe:function(e){if(!u.elm){c("err","Conecte antes de ler.");return}var t=String(e).toUpperCase();u.elm.send("ATSH "+w,1500).then(function(){return u.elm.send("06"+t,4e3)}).then(function(n){c("info","06"+t+" -> "+String(n).replace(/[\r\n]+/g," | ").trim())})},pid:function(e){if(!u.elm){c("err","Conecte antes de ler.");return}var t=String(e).toUpperCase();u.elm.setHeader(w).then(function(){return u.elm.send("01"+t,5e3)}).then(function(n){c("info","01"+t+" -> "+R(n))})},tid:function(e){u.tid=e&255,c("info","TID do modo 06 agora é "+u.tid.toString(16).toUpperCase()+".")},misfireMid:function(e){u.misfireMid=String(e).toUpperCase(),u.misfireByCyl=!1,f.misfire=null,c("info","Total de falhas agora lê o MID "+u.misfireMid+"."),C()},forget:function(){z(),M(),c("info","Último aparelho apagado da memória.")}};})();
+
+</script>
+</body>
+</html>
