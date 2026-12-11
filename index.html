@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070a0e">
 <title>Vigia da junta — Prius</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=5">
 <style>
   /* Aviso de falha de carregamento e rolagem do overlay. */
   #overlay { overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -159,7 +159,7 @@
     // Linha de diagnostico: mostra a versao e se o navegador tem Web Bluetooth.
     function drawVer(extra) {
       if (!ver) return;
-      ver.textContent = 'v4 · Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
+      ver.textContent = 'v5 · Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
         (extra ? ' · ' + extra : '');
     }
 
@@ -185,6 +185,6 @@
   })();
 </script>
 
-<script type="module" src="js/app.js" onerror="window.__bootFail('não carregou js/app.js')"></script>
+<script type="module" src="js/app.js?v=5" onerror="window.__bootFail('não carregou js/app.js')"></script>
 </body>
 </html>
