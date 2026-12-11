@@ -8,6 +8,30 @@
 <meta name="theme-color" content="#070a0e">
 <title>Vigia da junta — Prius</title>
 <link rel="stylesheet" href="css/style.css">
+<style>
+  /* Aviso de falha de carregamento e rolagem do overlay. */
+  #overlay { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #overlay > :first-child { margin-top: auto; }
+  #overlay > :last-child { margin-bottom: auto; }
+
+  .bootError { display: none; }
+
+  .bootError.show {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 77, 94, .12);
+    border: 1px solid rgba(255, 77, 94, .35);
+    color: #ff8b95;
+    font-size: 11px;
+    line-height: 1.35;
+    text-align: left;
+    word-break: break-word;
+  }
+</style>
 </head>
 <body>
 
@@ -77,6 +101,7 @@
 </div>
 
 <div id="overlay">
+  <div id="bootError" class="bootError"></div>
   <h1>Vigia da junta</h1>
   <p id="overlayMsg">
     Prius 2015. Gire o telefone para a horizontal. Ligue a ignição e não pareie
@@ -96,6 +121,39 @@
   <pre id="log"></pre>
 </div>
 
-<script type="module" src="js/app.js"></script>
+<script>
+  // Aviso visível quando o painel nao inicia. Sem isto, um erro de script
+  // deixa os botoes sem resposta e nada aparece na tela.
+  (function () {
+    var box = document.getElementById('bootError');
+
+    function show(text) {
+      if (!box) return;
+      box.className = 'bootError show';
+      box.textContent = text;
+    }
+
+    window.__bootFail = function (msg) { show('Falha: ' + msg); };
+
+    window.addEventListener('error', function (ev) {
+      var file = ev.filename ? ev.filename.split('/').pop() : '';
+      show('Erro de script: ' + (ev.message || 'desconhecido') +
+           (file ? ' (' + file + ':' + ev.lineno + ')' : ''));
+    });
+
+    window.addEventListener('unhandledrejection', function (ev) {
+      var r = ev.reason;
+      show('Erro: ' + (r && r.message ? r.message : String(r)));
+    });
+
+    setTimeout(function () {
+      if (window.__obd) return;
+      show('O painel não iniciou. Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
+           '. Navegador: ' + navigator.userAgent);
+    }, 2500);
+  })();
+</script>
+
+<script type="module" src="js/app.js" onerror="window.__bootFail('não carregou js/app.js')"></script>
 </body>
 </html>
