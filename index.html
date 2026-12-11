@@ -31,6 +31,14 @@
     text-align: left;
     word-break: break-word;
   }
+
+  #ver {
+    margin: 10px 0 0;
+    font-size: 10px;
+    letter-spacing: .06em;
+    color: #55697c;
+    text-align: center;
+  }
 </style>
 </head>
 <body>
@@ -111,6 +119,7 @@
   <button id="btnAll" class="ghost" type="button">Procurar todos os BLE</button>
   <button id="btnDemo" class="ghost" type="button">Modo demonstração</button>
   <p class="hint" id="hint">Se o botão não funcionar, abra esta página no navegador Bluefy.</p>
+  <p id="ver">versão</p>
 </div>
 
 <div id="logPanel">
@@ -126,6 +135,7 @@
   // deixa os botoes sem resposta e nada aparece na tela.
   (function () {
     var box = document.getElementById('bootError');
+    var ver = document.getElementById('ver');
 
     function show(text) {
       if (!box) return;
@@ -145,6 +155,27 @@
       var r = ev.reason;
       show('Erro: ' + (r && r.message ? r.message : String(r)));
     });
+
+    // Linha de diagnostico: mostra a versao e se o navegador tem Web Bluetooth.
+    function drawVer(extra) {
+      if (!ver) return;
+      ver.textContent = 'v4 · Web Bluetooth: ' + (navigator.bluetooth ? 'sim' : 'não') +
+        (extra ? ' · ' + extra : '');
+    }
+
+    drawVer('');
+
+    if (navigator.bluetooth && navigator.bluetooth.getAvailability) {
+      try {
+        navigator.bluetooth.getAvailability().then(function (ok) {
+          drawVer('Bluetooth disponível: ' + (ok ? 'sim' : 'não'));
+        }, function () {
+          drawVer('');
+        });
+      } catch (e) {
+        drawVer('');
+      }
+    }
 
     setTimeout(function () {
       if (window.__obd) return;
