@@ -109,6 +109,7 @@ export function Elm327() {
   this.finish = null;
   this.protocol = '';
   this.header = null;
+  this.idle = null;
   this.ready = false;
   this.onLog = function () {};
   this.onDisconnect = function () {};
@@ -181,7 +182,27 @@ Elm327.prototype.openGatt = function () {
 
       var chain = Promise.resolve(null);
 
+      // Servico serial conhecido tem prioridade. Escrever na caracteristica
+      // errada (bateria, nome do aparelho) deixa o adaptador mudo.
+      var SERIAL = ['fff0', 'ffe0', '18f0'];
+      var STANDARD = ['1800', '1801', '180a', '180f'];
+      var isOne = function (uuid, list) {
+        var u = String(uuid).toLowerCase();
+        for (var i = 0; i < list.length; i++) {
+          if (u.indexOf(list[i]) === 0) return true;
+        }
+        return false;
+      };
+
+      var serial = [];
+      var other = [];
+
       services.forEach(function (svc) {
+        if (isOne(svc.uuid, SERIAL)) serial.push(svc);
+        else if (!isOne(svc.uuid, STANDARD)) other.push(svc);
+      });
+
+      serial.concat(other).forEach(function (svc) {
         chain = chain.then(function (found) {
           if (found) return found;
           return tryService(svc);
@@ -232,9 +253,24 @@ Elm327.prototype.receive = function (value) {
   if (this.buf.indexOf('>') >= 0) {
     var body = this.buf.split('>')[0];
     this.buf = '';
+    if (this.idle) { clearTimeout(this.idle); this.idle = null; }
     this.log('<', body.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim());
     if (this.finish) this.finish(body);
+    return;
   }
+
+  // Alguns clones nao mandam o '>'. Fecha a resposta quando o silencio passa
+  // de 1,2 s, para nao perder o texto que chegou.
+  var self = this;
+  if (this.idle) clearTimeout(this.idle);
+  this.idle = setTimeout(function () {
+    self.idle = null;
+    if (!self.buf) return;
+    var body = self.buf;
+    self.buf = '';
+    self.log('<', body.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim());
+    if (self.finish) self.finish(body);
+  }, 1200);
 };
 
 // Escreve o comando. Tenta com resposta e, se o aparelho recusar, sem resposta.
@@ -296,6 +332,7 @@ Elm327.prototype.pump = function () {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
+    if (self.idle) { clearTimeout(self.idle); self.idle = null; }
     self.finish = null;
     self.busy = false;
     job.resolve(text || '');
