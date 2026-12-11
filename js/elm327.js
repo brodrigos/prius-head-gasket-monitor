@@ -110,6 +110,8 @@ export function Elm327() {
   this.protocol = '';
   this.header = null;
   this.idle = null;
+  this.onValue = null;
+  this.rxText = '';
   this.ready = false;
   this.onLog = function () {};
   this.onDisconnect = function () {};
@@ -118,6 +120,13 @@ export function Elm327() {
 Elm327.prototype.log = function (dir, text) {
   this.onLog(dir, text);
 };
+
+// "0000fff2" -> "FFF2", para caber no log.
+function shortUuid(uuid) {
+  var u = String(uuid).toLowerCase();
+  if (u.length > 8 && u.indexOf('0000') === 0) return u.slice(4, 8).toUpperCase();
+  return u.toUpperCase();
+}
 
 Elm327.prototype.connect = function (device) {
   var self = this;
@@ -131,27 +140,90 @@ Elm327.prototype.connect = function (device) {
   return this.openGatt();
 };
 
-// Escolhe a caracteristica de notify e a de write dentro de um servico.
-Elm327.prototype.pickPair = function (chars) {
-  var notify = null;
-  var write = null;
+// Todos os pares notify/write de um servico. O Carista expoe mais de uma
+// caracteristica de escrita e so uma delas chega ao adaptador: por isso cada
+// par e testado depois.
+Elm327.prototype.pairsFrom = function (chars) {
+  var notifies = [];
+  var writes = [];
 
   for (var i = 0; i < chars.length; i++) {
     var p = chars[i].properties || {};
-    if (!notify && (p.notify || p.indicate)) notify = chars[i];
-    if (!write && (p.write || p.writeWithoutResponse)) write = chars[i];
+    if (p.notify || p.indicate) notifies.push(chars[i]);
+    if (p.write || p.writeWithoutResponse) writes.push(chars[i]);
   }
 
-  // Alguns clones usam uma unica caracteristica para os dois sentidos.
-  if (notify && !write && (notify.properties.write || notify.properties.writeWithoutResponse)) {
-    write = notify;
+  var out = [];
+  for (var w = 0; w < writes.length; w++) {
+    for (var n = 0; n < notifies.length; n++) {
+      out.push({ write: writes[w], notify: notifies[n] });
+    }
   }
-  if (write && !notify && (write.properties.notify || write.properties.indicate)) {
-    notify = write;
+  return out;
+};
+
+// Liga as notificacoes e o listener de um par. Troca de par quando preciso.
+Elm327.prototype.attachPair = function (pair) {
+  var self = this;
+
+  if (this.onValue && this.chNotify) {
+    this.chNotify.removeEventListener('characteristicvaluechanged', this.onValue);
   }
 
-  if (!notify || !write) return null;
-  return { notify: notify, write: write };
+  this.chNotify = pair.notify;
+  this.chWrite = pair.write;
+  this.buf = '';
+  this.rxText = '';
+  if (this.idle) { clearTimeout(this.idle); this.idle = null; }
+
+  if (!this.onValue) {
+    this.onValue = function (ev) { self.receive(ev.target.value); };
+  }
+
+  this.chNotify.addEventListener('characteristicvaluechanged', this.onValue);
+
+  return this.chNotify.startNotifications().then(function () {
+    return true;
+  }, function (err) {
+    self.log('err', 'notify: ' + String(err && err.message ? err.message : err));
+    return false;
+  });
+};
+
+// Testa um par: escreve ATI e espera texto de volta. Se nao vier, passa ao
+// proximo par. O primeiro que responde fica sendo o canal serial.
+Elm327.prototype.probePair = function (pairs, index) {
+  var self = this;
+
+  if (index >= pairs.length) {
+    self.log('err', 'Nenhum par respondeu ao ATI. Usando o primeiro mesmo assim.');
+    return self.attachPair(pairs[0]).then(function () { return self.init(); });
+  }
+
+  var pair = pairs[index];
+  var label = shortUuid(pair.write.uuid) + ' → ' + shortUuid(pair.notify.uuid);
+
+  var next = function () {
+    return self.probePair(pairs, index + 1);
+  };
+
+  return self.attachPair(pair).then(function () {
+    self.log('info', 'Testando ' + label);
+    return self.writeLine('ATI');
+  }).then(function () {
+    return sleep(1400);
+  }).then(function () {
+    var got = String(self.rxText).toUpperCase();
+    if (got.indexOf('ELM') >= 0 || got.indexOf('OK') >= 0 || got.indexOf('>') >= 0) {
+      self.log('info', 'Par serial: ' + label);
+      return self.init();
+    }
+    self.log('info', 'Sem resposta em ' + label + '.');
+    return next();
+  }, function (err) {
+    self.log('err', 'Falha em ' + label + ': ' + String(err && err.message ? err.message : err));
+    return next();
+  });
 };
 
 // Descobre servico e caracteristicas. Usa o que o navegador listar e, se a
@@ -161,10 +233,10 @@ Elm327.prototype.openGatt = function () {
   var self = this;
   this.buf = '';
 
-  var tryService = function (svc) {
+  var addPairs = function (pairs, svc) {
     return svc.getCharacteristics().then(function (chars) {
-      return self.pickPair(chars);
-    }, function () { return null; });
+      return pairs.concat(self.pairsFrom(chars));
+    }, function () { return pairs; });
   };
 
   return this.device.gatt.connect()
@@ -180,10 +252,8 @@ Elm327.prototype.openGatt = function () {
       for (var i = 0; i < services.length; i++) uuids.push(services[i].uuid);
       self.log('info', 'Serviços: ' + (uuids.length ? uuids.join(', ') : 'nenhum'));
 
-      var chain = Promise.resolve(null);
-
-      // Servico serial conhecido tem prioridade. Escrever na caracteristica
-      // errada (bateria, nome do aparelho) deixa o adaptador mudo.
+      // Servico serial conhecido primeiro; servicos padrao (bateria, nome)
+      // ficam de fora.
       var SERIAL = ['fff0', 'ffe0', '18f0'];
       var STANDARD = ['1800', '1801', '180a', '180f'];
       var isOne = function (uuid, list) {
@@ -194,45 +264,47 @@ Elm327.prototype.openGatt = function () {
         return false;
       };
 
-      var serial = [];
-      var other = [];
+      var ordered = [];
 
       services.forEach(function (svc) {
-        if (isOne(svc.uuid, SERIAL)) serial.push(svc);
-        else if (!isOne(svc.uuid, STANDARD)) other.push(svc);
+        if (isOne(svc.uuid, SERIAL)) ordered.push(svc);
+      });
+      services.forEach(function (svc) {
+        if (!isOne(svc.uuid, SERIAL) && !isOne(svc.uuid, STANDARD)) ordered.push(svc);
       });
 
-      serial.concat(other).forEach(function (svc) {
-        chain = chain.then(function (found) {
-          if (found) return found;
-          return tryService(svc);
-        });
+      var chain = Promise.resolve([]);
+
+      ordered.forEach(function (svc) {
+        chain = chain.then(function (pairs) { return addPairs(pairs, svc); });
       });
 
       KNOWN_SERVICE_UUIDS.forEach(function (uuid) {
-        chain = chain.then(function (found) {
-          if (found) return found;
-          return self.server.getPrimaryService(uuid).then(tryService, function () { return null; });
+        chain = chain.then(function (pairs) {
+          return self.server.getPrimaryService(uuid).then(
+            function (svc) { return addPairs(pairs, svc); },
+            function () { return pairs; }
+          );
         });
       });
 
       return chain;
     })
-    .then(function (pair) {
-      if (!pair) throw new Error('Característica serial não encontrada neste aparelho');
-      self.chNotify = pair.notify;
-      self.chWrite = pair.write;
-      self.log('info', 'Notify: ' + pair.notify.uuid);
-      self.log('info', 'Write: ' + pair.write.uuid);
+    .then(function (pairs) {
+      var seen = {};
+      var unique = [];
 
-      self.chNotify.addEventListener('characteristicvaluechanged', function (ev) {
-        self.receive(ev.target.value);
+      pairs.forEach(function (p) {
+        var key = shortUuid(p.write.uuid) + '>' + shortUuid(p.notify.uuid);
+        if (seen[key]) return;
+        seen[key] = true;
+        unique.push(p);
       });
 
-      return self.chNotify.startNotifications();
-    })
-    .then(function () {
-      return self.init();
+      self.log('info', 'Pares notify/write: ' + unique.length);
+
+      if (!unique.length) throw new Error('Característica serial não encontrada neste aparelho');
+      return self.probePair(unique, 0);
     });
 };
 
@@ -248,6 +320,7 @@ Elm327.prototype.receive = function (value) {
   }
 
   this.buf += text;
+  this.rxText += text;
 
   // '>' e o prompt do ELM327: fim da resposta.
   if (this.buf.indexOf('>') >= 0) {
@@ -373,7 +446,7 @@ Elm327.prototype.init = function () {
     return self.send(cmd, ms).then(function (rx) {
       var text = tidy(rx, 26);
       if (text) answered += 1;
-      notes.push(cmd.replace(/ /g, ' ') + ': ' + (text || 'nada'));
+      notes.push(cmd + ': ' + (text || 'nada'));
       return text;
     });
   };
