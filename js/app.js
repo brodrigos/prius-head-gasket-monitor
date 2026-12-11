@@ -2,8 +2,8 @@
 // Mostra a temperatura do liquido em tamanho grande, as correcoes de mistura
 // (PIDs 06 e 08) e o total de falhas de combustao (modo 06, MID A1).
 
-import { PIDS, MISFIRE_MID, MISFIRE_FALLBACK, MISFIRE_TID } from './pids.js?v=11';
-import { Elm327, isWebBluetoothAvailable, requestDevice, rememberDevice, lastDeviceInfo, forgetDevice, rememberedDevice } from './elm327.js?v=11';
+import { PIDS, MISFIRE_MID, MISFIRE_FALLBACK, MISFIRE_TID } from './pids.js?v=12';
+import { Elm327, isWebBluetoothAvailable, requestDevice, rememberDevice, lastDeviceInfo, forgetDevice, rememberedDevice, parsePayload } from './elm327.js?v=11';
 
 var HEADER = '7E0';   // modulo do motor
 
@@ -23,6 +23,7 @@ var state = {
   tid: MISFIRE_TID,
   misfireMid: MISFIRE_MID,
   misfireByCyl: false,   // true quando o carro nao responde ao MID A1
+  supported: null,       // { '05': true, '08': false } lido do PID 0100
   cycles: 0,
   updates: 0,
   logLines: 0,
@@ -130,9 +131,10 @@ function drawZone() {
 /* ---------------- mistura e falhas ---------------- */
 
 // Correcao de mistura: barra cresce do centro para os dois lados.
-function drawTrim(el, bar, v) {
+// unsupported: o carro respondeu que nao informa este PID.
+function drawTrim(el, bar, v, unsupported) {
   if (v === null) {
-    el.textContent = '--';
+    el.textContent = unsupported ? 'n/s' : '--';
     el.className = 'v';
     bar.style.width = '0%';
     bar.style.marginLeft = '50%';
@@ -194,7 +196,7 @@ function currentAlerts() {
   if (values.misfire !== null && values.misfire >= LIMITS.misfire.warn) {
     out.push({
       level: values.misfire >= LIMITS.misfire.alarm ? 'hot' : 'warm',
-      text: 'Falhas de combustão: ' + values.misfire + ' neste ciclo. Motor pode falhar a frio.'
+      text: 'Falhas de combustão: ' + values.misfire + ' contadas pelo carro (histórico). Confira a frio.'
     });
   }
 
@@ -233,9 +235,10 @@ function drawAlerts() {
 /* ---------------- desenho completo ---------------- */
 
 function render() {
+  var sup = state.supported || {};
   drawCoolant();
-  drawTrim(ui.stft, ui.stftBar, values.stft);
-  drawTrim(ui.ltft, ui.ltftBar, values.ltft);
+  drawTrim(ui.stft, ui.stftBar, values.stft, sup['06'] === false);
+  drawTrim(ui.ltft, ui.ltftBar, values.ltft, sup['08'] === false);
   drawMisfire();
   drawAlerts();
 }
@@ -268,6 +271,53 @@ function readMisfire(el) {
   return chain.then(function () { return any ? total : null; });
 }
 
+// Texto curto de uma resposta, para o log.
+function clean(rx) {
+  var text = String(rx || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return text || 'nada';
+}
+
+// PIDs que o carro informa, lidos da mascara do PID 0100.
+function readSupported(el) {
+  return el.readExt(HEADER, 0x01, '00', 5000).then(function (bytes) {
+    if (!bytes || bytes.length < 4) return;
+
+    var map = {};
+    PIDS.forEach(function (def) {
+      var n = parseInt(def.pid, 16);
+      map[def.pid] = (bytes[(n - 1) >> 3] & (0x80 >> ((n - 1) & 7))) !== 0;
+    });
+
+    state.supported = map;
+
+    var names = PIDS.map(function (def) {
+      return def.key + (map[def.pid] ? ' sim' : ' não');
+    });
+    log('info', 'O carro informa: ' + names.join(', ') + '.');
+    render();
+  }, function () {});
+}
+
+// Le um PID e registra a resposta crua no log durante os primeiros ciclos.
+// No PID 08 (mistura longa) tenta uma segunda vez com espera maior.
+function readOne(el, def) {
+  var first = state.cycles < 2;
+  var ms = first ? 4500 : 2200;
+
+  return el.setHeader(HEADER).then(function () {
+    return el.send('01' + def.pid, ms);
+  }).then(function (rx) {
+    if (first) log('info', '01' + def.pid + ' -> ' + clean(rx));
+    var bytes = parsePayload(rx, 0x01, def.pid);
+    if (bytes || def.pid !== '08' || state.cycles > 2) return bytes;
+
+    return el.send('01' + def.pid, 5000).then(function (rx2) {
+      log('info', '01' + def.pid + ' (2ª tentativa) -> ' + clean(rx2));
+      return parsePayload(rx2, 0x01, def.pid);
+    });
+  });
+}
+
 function poll(el) {
   if (!state.running || state.elm !== el) return;
 
@@ -280,7 +330,9 @@ function poll(el) {
   PIDS.forEach(function (def) {
     chain = chain.then(function () {
       if (!alive()) return;
-      return el.readExt(HEADER, 0x01, def.pid, 2200).then(function (bytes) {
+      if (state.supported && state.supported[def.pid] === false) return;
+
+      return readOne(el, def).then(function (bytes) {
         if (!bytes || bytes.length < def.bytes) return;
         var v = def.decode(bytes);
 
@@ -293,6 +345,11 @@ function poll(el) {
         values[def.key] = v;
       }, function () {});
     });
+  });
+
+  chain = chain.then(function () {
+    if (!alive()) return;
+    if (state.cycles === 0) return readSupported(el);
   });
 
   chain = chain.then(function () {
@@ -322,7 +379,8 @@ function startSession(el, label) {
   ui.overlay.className = 'hidden';
   setStatus('live', label);
   ui.protocol.textContent = el.protocol || 'auto';
-  log('info', 'Vigia: arrefecimento, mistura e total de falhas (modo 06, MID ' + state.misfireMid + ').');
+  log('info', 'Vigia: arrefecimento, mistura e falhas (modo 06, MID ' + state.misfireMid + ').');
+  log('info', 'O modo 06 mostra contagens guardadas pelo carro, não uma falha agora.');
   poll(el);
 }
 
@@ -547,6 +605,7 @@ drawLastButton();
 
 // Ajustes pelo console (Safari do Mac ou Web Inspector), para o teste no carro:
 //   __obd.probe('A1')        -> mostra a resposta crua do modo 06 para esse MID
+//   __obd.pid('08')          -> mostra a resposta crua de um PID de dados
 //   __obd.tid(0x0B)          -> usa a media dos ultimos 10 ciclos
 //   __obd.misfireMid('A2')   -> le outro MID como total de falhas
 window.__obd = {
@@ -561,6 +620,15 @@ window.__obd = {
       .then(function () { return state.elm.send('06' + mid, 4000); })
       .then(function (rx) {
         log('info', '06' + mid + ' -> ' + String(rx).replace(/[\r\n]+/g, ' | ').trim());
+      });
+  },
+  pid: function (pidHex) {
+    if (!state.elm) { log('err', 'Conecte antes de ler.'); return; }
+    var pid = String(pidHex).toUpperCase();
+    state.elm.setHeader(HEADER)
+      .then(function () { return state.elm.send('01' + pid, 5000); })
+      .then(function (rx) {
+        log('info', '01' + pid + ' -> ' + clean(rx));
       });
   },
   tid: function (n) {
