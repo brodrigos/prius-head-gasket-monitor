@@ -1,0 +1,406 @@
+// Transporte BLE (GATT) + protocolo ELM327 para o adaptador Carista.
+//
+// O Carista OBD2 / Carista EVO usa o perfil serial generico "FFF0":
+//   servico  0xFFF0
+//   notify   0xFFF1  (dados vindos do adaptador)
+//   write    0xFFF2  (comandos AT e PIDs)
+//
+// Escrito em ES2018: o WebKit do iOS 12 nao aceita campos privados de classe
+// (#x), optional chaining (?.) nem nullish coalescing (??).
+
+var SVC_FFF0 = 0xfff0;
+var SVC_FFE0 = 0xffe0;
+
+// Lista de servicos que o navegador deve liberar depois da escolha do aparelho.
+var OPTIONAL_SERVICES = [
+  0xfff0, 0xffe0, 0x18f0,
+  '0000fff0-0000-1000-8000-00805f9b34fb',
+  '0000ffe0-0000-1000-8000-00805f9b34fb',
+  '000018f0-0000-1000-8000-00805f9b34fb'
+];
+
+var NAME_PREFIXES = ['Carista', 'OBD', 'ELM', 'Vgate', 'vLinker', 'VEEPEAK', 'Veepeak'];
+
+var RX_ERRORS = ['NODATA', 'NO DATA', 'UNABLE', 'CANERROR', 'BUSINIT',
+                 'BUFFERFULL', 'ERROR', 'STOPPED', '?'];
+
+export function isWebBluetoothAvailable() {
+  return !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
+}
+
+export function requestDevice(acceptAll) {
+  var options;
+
+  if (acceptAll) {
+    options = { acceptAllDevices: true, optionalServices: OPTIONAL_SERVICES };
+  } else {
+    var filters = [{ services: [SVC_FFF0] }, { services: [SVC_FFE0] }];
+    for (var i = 0; i < NAME_PREFIXES.length; i++) {
+      filters.push({ namePrefix: NAME_PREFIXES[i] });
+    }
+    options = { filters: filters, optionalServices: OPTIONAL_SERVICES };
+  }
+
+  return navigator.bluetooth.requestDevice(options);
+}
+
+export function sleep(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
+// Converte a resposta crua ("41 0C 1A F8", "0: 41 0C 1A F8", "SEARCHING...")
+// nos bytes de dados que vem depois de 41 <pid>. Retorna null se nao houver dado.
+export function parsePayload(text, mode, pid) {
+  if (!text) return null;
+
+  var upper = String(text).toUpperCase();
+  for (var e = 0; e < RX_ERRORS.length; e++) {
+    if (upper.indexOf(RX_ERRORS[e]) >= 0) return null;
+  }
+
+  var bytes = [];
+  var lines = upper.split(/\r\n|\r|\n/);
+
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].replace(/^\s+|\s+$/g, '');
+    if (!line) continue;
+
+    var numbered = line.match(/^[0-9A-F]{1,2}\s*:(.*)$/);  // "0: 41 0C 1A F8"
+    if (numbered) line = numbered[1];
+
+    if (!/^[0-9A-F\s]+$/.test(line)) continue;             // texto: OK, ELM327 v1.5
+
+    var hex = line.replace(/[^0-9A-F]/g, '');
+    if (hex.length < 2) continue;
+    if (hex.length % 2) hex = hex.substr(0, hex.length - 1);
+
+    for (var k = 0; k + 1 < hex.length; k += 2) {
+      bytes.push(parseInt(hex.substr(k, 2), 16));
+    }
+  }
+
+  var responseMode = mode + 0x40;
+  for (var s = 0; s + 1 < bytes.length; s++) {
+    if (bytes[s] === responseMode && bytes[s + 1] === parseInt(pid, 16)) {
+      return bytes.slice(s + 2);
+    }
+  }
+  return null;
+}
+
+// "12.6V" -> 12.6
+export function parseVoltage(text) {
+  var m = String(text).match(/([0-9]+\.[0-9]+)\s*V/);
+  return m ? parseFloat(m[1]) : null;
+}
+
+export function Elm327() {
+  this.device = null;
+  this.chNotify = null;
+  this.chWrite = null;
+  this.buf = '';
+  this.queue = [];
+  this.busy = false;
+  this.finish = null;
+  this.protocol = '';
+  this.header = null;
+  this.ready = false;
+  this.onLog = function () {};
+  this.onDisconnect = function () {};
+}
+
+Elm327.prototype.log = function (dir, text) {
+  this.onLog(dir, text);
+};
+
+Elm327.prototype.connect = function (device) {
+  var self = this;
+  this.device = device;
+
+  device.addEventListener('gattserverdisconnected', function () {
+    self.ready = false;
+    self.onDisconnect();
+  });
+
+  return this.openGatt();
+};
+
+// Descobre servico e caracteristicas. Tenta FFF0, FFE0 e, por ultimo,
+// varre todos os servicos primarios.
+Elm327.prototype.openGatt = function () {
+  var self = this;
+  this.buf = '';
+
+  return this.device.gatt.connect()
+    .then(function (server) {
+      return server.getPrimaryServices();
+    })
+    .then(function (services) {
+      var seen = [];
+      for (var i = 0; i < services.length; i++) {
+        seen.push(services[i].uuid);
+      }
+      self.log('info', 'Serviços: ' + seen.join(', '));
+
+      var chain = Promise.resolve(null);
+
+      services.forEach(function (svc) {
+        chain = chain.then(function (found) {
+          if (found) return found;
+          return svc.getCharacteristics().then(function (chars) {
+            return self.pickPair(chars);
+          });
+        });
+      });
+
+      return chain;
+    })
+    .then(function (pair) {
+      if (!pair) throw new Error('Característica serial não encontrada neste aparelho');
+      self.chNotify = pair.notify;
+      self.chWrite = pair.write;
+      self.log('info', 'Notify: ' + pair.notify.uuid);
+      self.log('info', 'Write: ' + pair.write.uuid);
+
+      self.chNotify.addEventListener('characteristicvaluechanged', function (ev) {
+        self.receive(ev.target.value);
+      });
+
+      return self.chNotify.startNotifications();
+    })
+    .then(function () {
+      return self.init();
+    });
+};
+
+// Escolhe a caracteristica de notify e a de write dentro de um servico.
+Elm327.prototype.pickPair = function (chars) {
+  var notify = null;
+  var write = null;
+
+  for (var i = 0; i < chars.length; i++) {
+    var p = chars[i].properties || {};
+    if (!notify && (p.notify || p.indicate)) notify = chars[i];
+    if (!write && (p.write || p.writeWithoutResponse)) write = chars[i];
+  }
+
+  // Alguns clones usam uma unica caracteristica para os dois sentidos.
+  if (notify && !write && (notify.properties.write || notify.properties.writeWithoutResponse)) {
+    write = notify;
+  }
+  if (write && !notify && (write.properties.notify || write.properties.indicate)) {
+    notify = write;
+  }
+
+  if (!notify || !write) return null;
+  return { notify: notify, write: write };
+};
+
+Elm327.prototype.receive = function (value) {
+  var text = '';
+  var bytes = new Uint8Array(value.buffer);
+
+  for (var i = 0; i < bytes.length; i++) {
+    var c = bytes[i];
+    if (c >= 32 && c < 127 || c === 13 || c === 10 || c === 62) {
+      text += String.fromCharCode(c);
+    }
+  }
+
+  this.buf += text;
+
+  // '>' e o prompt do ELM327: fim da resposta.
+  if (this.buf.indexOf('>') >= 0) {
+    var body = this.buf.split('>')[0];
+    this.buf = '';
+    this.log('<', body.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim());
+    if (this.finish) this.finish(body);
+  }
+};
+
+Elm327.prototype.writeLine = function (cmd) {
+  var self = this;
+  var ch = this.chWrite;
+
+  // MTU padrao BLE: 20 bytes. Divide o comando para nao perder bytes.
+  var chunks = [];
+  for (var i = 0; i < cmd.length; i += 18) chunks.push(cmd.substr(i, 18));
+  chunks[chunks.length - 1] += '\r';
+
+  var chain = Promise.resolve();
+
+  chunks.forEach(function (part) {
+    chain = chain.then(function () {
+      var data = new Uint8Array(part.length);
+      for (var k = 0; k < part.length; k++) data[k] = part.charCodeAt(k);
+
+      if (ch.writeValueWithResponse) return ch.writeValueWithResponse(data);
+      if (ch.writeValueWithoutResponse) return ch.writeValueWithoutResponse(data);
+      return ch.writeValue(data);
+    });
+  });
+
+  return chain.then(function () {
+    self.log('>', cmd);
+  });
+};
+
+// Enfileira um comando e espera o prompt. Resolve com o texto da resposta.
+Elm327.prototype.send = function (cmd, timeoutMs) {
+  var self = this;
+  return new Promise(function (resolve) {
+    self.queue.push({ cmd: cmd, resolve: resolve, timeout: timeoutMs || 2500 });
+    self.pump();
+  });
+};
+
+Elm327.prototype.pump = function () {
+  if (this.busy) return;
+  var job = this.queue.shift();
+  if (!job) return;
+
+  var self = this;
+  var settled = false;
+  this.busy = true;
+  this.buf = '';
+
+  var done = function (text) {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    self.finish = null;
+    self.busy = false;
+    job.resolve(text || '');
+    self.pump();
+  };
+
+  var timer = setTimeout(function () {
+    self.log('err', 'timeout ' + job.cmd);
+    done('');
+  }, job.timeout);
+
+  this.finish = done;
+
+  this.writeLine(job.cmd).catch(function (err) {
+    self.log('err', String(err && err.message ? err.message : err));
+    done('');
+  });
+};
+
+// Sequencia de inicializacao do ELM327.
+Elm327.prototype.init = function () {
+  var self = this;
+  this.ready = false;
+
+  return this.send('ATZ', 4000)
+    .then(function () {
+      self.header = null;  // ATZ devolve o header ao padrao
+      return sleep(1200);
+    })
+    // O reset reinicia o adaptador: garante as notificacoes de novo.
+    .then(function () { return self.chNotify.startNotifications(); })
+    .then(function () { return self.send('ATE0'); })
+    .then(function () { return self.send('ATL0'); })
+    .then(function () { return self.send('ATS0'); })
+    .then(function () { return self.send('ATSP0'); })
+    .then(function () { return self.send('0100', 5000); })
+    .then(function (rx) {
+      if (!rx) throw new Error('O carro não respondeu (ignição ligada?)');
+      return self.send('ATDPN');
+    })
+    .then(function (proto) {
+      self.protocol = String(proto).replace(/[^0-9A]/gi, '') || 'auto';
+      self.ready = true;
+      self.log('info', 'Protocolo: ' + self.protocol);
+      return true;
+    });
+};
+
+// Define o header CAN (11 bits, ex.: '7E0' motor, '7E2' modulo hibrido).
+// So envia ATSH quando o valor muda.
+Elm327.prototype.setHeader = function (hex) {
+  var self = this;
+  if (!hex) return Promise.resolve(true);
+  if (this.header === hex) return Promise.resolve(true);
+
+  return this.send('ATSH ' + hex, 1500).then(function (rx) {
+    if (/OK/i.test(rx)) {
+      self.header = hex;
+      return true;
+    }
+    self.header = null;
+    return false;
+  });
+};
+
+// Le um PID em qualquer header e modo (ex.: modo 0x21 no modulo hibrido).
+Elm327.prototype.readExt = function (header, mode, pid, timeoutMs) {
+  var self = this;
+  var cmd = ('0' + mode.toString(16).toUpperCase()).slice(-2) + pid;
+
+  return this.setHeader(header)
+    .then(function () {
+      return self.send(cmd, timeoutMs || 3000);
+    })
+    .then(function (rx) {
+      return parsePayload(rx, mode, pid);
+    });
+};
+
+// Decodifica um resultado do modo 06 (bytes depois de "46 <MID>").
+// A resposta traz pares TID + UAS (unidade) + valor. Acha o TID pedido e le
+// o valor. UAS >= 0x20 significa valor de 2 bytes (ex.: 0x24 = contagens).
+export function decodeMode06(data, tid) {
+  if (!data) return null;
+
+  for (var i = 0; i + 1 < data.length; i++) {
+    if (data[i] !== tid) continue;
+
+    var uas = data[i + 1];
+    if (uas >= 0x20) {
+      if (i + 3 >= data.length) return null;
+      return data[i + 2] * 256 + data[i + 3];
+    }
+    if (i + 2 >= data.length) return null;
+    return data[i + 2];
+  }
+  return null;
+}
+
+// Le um monitor do modo 06 (ex.: MID A2 = falhas do cilindro 1).
+Elm327.prototype.readMode06 = function (header, mid, tid, timeoutMs) {
+  var self = this;
+  var cmd = '06' + String(mid).toUpperCase();
+
+  return this.setHeader(header)
+    .then(function () {
+      return self.send(cmd, timeoutMs || 4000);
+    })
+    .then(function (rx) {
+      return decodeMode06(parsePayload(rx, 0x06, mid), tid);
+    });
+};
+
+Elm327.prototype.readVoltage = function () {
+  var self = this;
+  return this.send('ATRV').then(function (rx) {
+    return parseVoltage(rx);
+  });
+};
+
+// Le um PID e devolve o array de bytes de dados, ou null.
+Elm327.prototype.readPid = function (pidHex) {
+  var self = this;
+  return this.send('01' + pidHex, 2000).then(function (rx) {
+    return parsePayload(rx, 0x01, pidHex);
+  });
+};
+
+Elm327.prototype.disconnect = function () {
+  var self = this;
+  this.ready = false;
+  if (!this.device || !this.device.gatt || !this.device.gatt.connected) {
+    return Promise.resolve();
+  }
+  return this.device.gatt.disconnect();
+};
