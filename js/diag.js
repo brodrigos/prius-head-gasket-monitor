@@ -71,8 +71,7 @@ function tryWrite(ch, text, withResponse) {
   }
 
   return p.then(function () { return true; }, function (err) {
-    line('    recusou (' + (withResponse ? 'com' : 'sem') + ' resposta): ' +
-         (err && err.message ? err.message : err));
+    line('    recusou (' + (withResponse ? 'com' : 'sem') + ' resposta): ' + describe(err));
     return false;
   });
 }
@@ -89,7 +88,7 @@ async function explore(device) {
   try {
     server = await device.gatt.connect();
   } catch (e) {
-    line('Falha no GATT: ' + (e && e.message ? e.message : e));
+    line('Falha no GATT: ' + describe(e));
     return;
   }
 
@@ -99,7 +98,7 @@ async function explore(device) {
   try {
     services = await server.getPrimaryServices();
   } catch (e) {
-    line('getPrimaryServices falhou: ' + (e && e.message ? e.message : e));
+    line('getPrimaryServices falhou: ' + describe(e));
   }
 
   // Servicos que o navegador nao listou mas que existem no aparelho.
@@ -119,7 +118,9 @@ async function explore(device) {
         services.push(extra);
         line('+ serviço conhecido: ' + known[k]);
       }
-    } catch (e) { /* nao existe */ }
+    } catch (e) {
+      line('- sem serviço ' + known[k].slice(4, 8) + ': ' + describe(e));
+    }
   }
 
   var uuids = services.map(function (s) { return s.uuid; });
@@ -134,7 +135,7 @@ async function explore(device) {
     try {
       chars = await services[i].getCharacteristics();
     } catch (e) {
-      line('  ! características: ' + (e && e.message ? e.message : e));
+      line('  ! características: ' + describe(e));
     }
 
     for (var j = 0; j < chars.length; j++) {
@@ -157,7 +158,7 @@ async function explore(device) {
           await ch.startNotifications();
           line('    notify ligado');
         } catch (e) {
-          line('    notify falhou: ' + (e && e.message ? e.message : e));
+          line('    notify falhou: ' + describe(e));
         }
       }
 
@@ -213,6 +214,28 @@ async function explore(device) {
   line('Fim. Tire uma foto desta tela.');
 }
 
+function describe(err) {
+  if (!err) return 'erro vazio';
+  var parts = [];
+  if (err.name) parts.push(err.name);
+  if (err.code !== undefined && err.code !== null) parts.push('código ' + err.code);
+  if (err.message) parts.push(err.message);
+  var text = parts.join(' ');
+  return text || String(err);
+}
+
+// O Bluefy recusa a lista com servicos opcionais e devolve um erro numerico.
+// O painel ja cai para a lista simples; aqui fazemos o mesmo.
+function openList(options) {
+  return navigator.bluetooth.requestDevice(options).catch(function (err) {
+    var msg = String(err && err.message ? err.message : err).toLowerCase();
+    if (msg.indexOf('cancel') >= 0) throw err;
+    if (!options.optionalServices) throw err;
+    line('Lista com serviços falhou (' + describe(err) + '). Abrindo sem serviços.');
+    return navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+  });
+}
+
 function start(acceptAll) {
   if (!navigator.bluetooth || !navigator.bluetooth.requestDevice) {
     line('Sem Web Bluetooth neste navegador. Abra no Bluefy.');
@@ -232,12 +255,11 @@ function start(acceptAll) {
     ];
   }
 
-  navigator.bluetooth.requestDevice(options).then(function (device) {
+  openList(options).then(function (device) {
     line('Escolhido: ' + (device.name || 'sem nome'));
     return explore(device);
   }).catch(function (err) {
-    line('Erro: ' + (err && err.name ? err.name + ' — ' : '') +
-         (err && err.message ? err.message : String(err)));
+    line('Erro: ' + describe(err));
   }).then(function () {
     btn.disabled = false;
   });
