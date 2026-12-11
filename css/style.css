@@ -1,0 +1,472 @@
+/* Alvo: iPhone 6 deitado (667x375 CSS px), iOS 12.5.
+   Evita recursos ausentes no Safari 12: gap em flex, clamp(), inset,
+   aspect-ratio, :is/:where, dvh, color-mix. CSS var e env() existem. */
+
+/* Fonte de sete segmentos, igual ao painel do carro (DSEG7, licenca OFL). */
+@font-face {
+  font-family: "DSEG7";
+  src: url("../fonts/DSEG7Classic-Bold.woff") format("woff");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: #070a0e;
+}
+
+:root {
+  --line: rgba(255, 255, 255, .07);
+  --text: #f2f7fc;
+  --muted: #63788c;
+  --faint: #3f5265;
+  --ok: #2ee6a8;
+  --warn: #ffb020;
+  --hot: #ff4d5e;
+  --cool: #4aa8ff;
+
+  --accent: #eaf3fb;
+  --gauge: #2ee6a8;
+  --glow: rgba(46, 230, 168, .16);
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: var(--text);
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+#app {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background:
+    radial-gradient(90% 120% at 8% -10%, #11202c 0%, rgba(7, 10, 14, 0) 60%),
+    radial-gradient(80% 110% at 100% 110%, #0d1a22 0%, rgba(7, 10, 14, 0) 55%),
+    #070a0e;
+}
+
+/* ---------- barra de status ---------- */
+
+#statusbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 7px 14px 3px;
+  font-size: 9px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+#statusbar .spacer { flex: 1 1 auto; }
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 7px;
+  background: #253140;
+}
+
+.dot.live { background: var(--ok); box-shadow: 0 0 9px var(--ok); }
+.dot.wait { background: var(--warn); box-shadow: 0 0 9px var(--warn); }
+.dot.offline { background: #253140; }
+
+#statusText { color: #8fa6b9; white-space: nowrap; }
+
+.chip {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .06);
+  color: #6b8095;
+  font-size: 9px;
+  letter-spacing: .08em;
+  font-variant-numeric: tabular-nums;
+}
+
+.chipbtn {
+  font-family: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* ---------- painel ---------- */
+
+#panel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: row;
+  min-height: 0;
+  padding: 6px 12px 0;
+}
+
+/* ---------- temperatura (campo principal) ---------- */
+
+.temp {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 22px 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background:
+    radial-gradient(110% 130% at 14% -20%, var(--glow) 0%, rgba(0, 0, 0, 0) 62%),
+    linear-gradient(165deg, #0f1923 0%, #080d13 100%);
+  overflow: hidden;
+}
+
+.tempTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.tempTop .label {
+  font-size: 11px;
+  letter-spacing: .17em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tempTop .normal {
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.tempValue {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  line-height: .84;
+}
+
+.tempValue span {
+  font-family: "DSEG7", monospace;
+  font-size: 44vh;
+  font-weight: 700;
+  letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  text-shadow: 0 0 70px var(--glow);
+}
+
+.tempValue em {
+  font-size: 22px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--faint);
+  margin-left: 12px;
+  letter-spacing: .06em;
+}
+
+.gauge {
+  position: relative;
+  height: 11px;
+  border-radius: 999px;
+  background: #0e1720;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6);
+  overflow: hidden;
+}
+
+.gauge .zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, .07);
+}
+
+.gauge > i {
+  position: relative;
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .28), var(--gauge));
+  -webkit-transition: width .15s linear;
+  transition: width .15s linear;
+}
+
+/* estados da temperatura: mudam o numero, a barra e o brilho */
+
+.temp.state-ok   { --accent: #eaf3fb; --gauge: var(--ok);   --glow: rgba(46, 230, 168, .16); }
+.temp.state-cool { --accent: var(--cool); --gauge: var(--cool); --glow: rgba(74, 168, 255, .16); }
+.temp.state-warm { --accent: var(--warn); --gauge: var(--warn); --glow: rgba(255, 176, 32, .18); }
+.temp.state-hot  { --accent: var(--hot);  --gauge: var(--hot);  --glow: rgba(255, 77, 94, .22); }
+
+/* ---------- coluna lateral ---------- */
+
+.side {
+  flex: 0 0 36%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-left: 10px;
+}
+
+.tile {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  padding: 9px 14px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(165deg, #0e1620 0%, #080d13 100%);
+  overflow: hidden;
+}
+
+.tile + .tile { margin-top: 8px; }
+
+.tileTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.tileTop .k {
+  font-size: 9px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.tileTop em {
+  font-size: 9px;
+  font-style: normal;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.tile .v {
+  font-family: "DSEG7", monospace;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.track {
+  height: 4px;
+  border-radius: 999px;
+  background: #0e1720;
+  overflow: hidden;
+}
+
+.track > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--ok);
+  -webkit-transition: width .15s linear;
+  transition: width .15s linear;
+}
+
+.hot  { color: var(--hot) !important; }
+.warm { color: var(--warn) !important; }
+
+/* ---------- alertas ---------- */
+
+#alerts {
+  flex: 0 0 auto;
+  padding: 8px 12px 10px;
+}
+
+.alert {
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid transparent;
+}
+
+.alert + .alert { margin-top: 6px; }
+
+.alert.ok {
+  background: rgba(46, 230, 168, .06);
+  border-color: rgba(46, 230, 168, .16);
+  color: #4fbfa0;
+  font-weight: 500;
+}
+
+.alert.hidden { display: none; }
+
+.alert.warm {
+  background: rgba(255, 176, 32, .09);
+  border-color: rgba(255, 176, 32, .26);
+  color: var(--warn);
+}
+
+.alert.hot {
+  background: rgba(255, 77, 94, .1);
+  border-color: rgba(255, 77, 94, .3);
+  color: #ff6b78;
+}
+
+/* ---------- telefone em pé: empilha ---------- */
+
+@media (orientation: portrait) {
+  #panel { flex-direction: column; }
+
+  .temp { flex: 1 1 auto; padding: 10px 16px 14px; border-radius: 18px; }
+
+  .tempValue span { font-size: 36vw; }
+  .tempValue em { font-size: 16px; }
+
+  .side {
+    flex: 0 0 auto;
+    flex-direction: row;
+    margin: 8px 0 0;
+  }
+
+  .tile { padding: 8px 10px 9px; }
+  .tile + .tile { margin: 0 0 0 8px; }
+  .tile .v { font-size: 20px; }
+  .tileTop .k { font-size: 8px; letter-spacing: .06em; }
+  .tileTop em { display: none; }
+}
+
+/* ---------- overlay de conexao ---------- */
+
+#overlay {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 26px;
+  background: rgba(5, 8, 11, .95);
+  text-align: center;
+}
+
+#overlay.hidden { display: none; }
+
+#overlay h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  letter-spacing: .01em;
+}
+
+#overlay p {
+  margin: 0 0 16px;
+  max-width: 420px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #8fa6b9;
+}
+
+#overlay button {
+  width: 100%;
+  max-width: 320px;
+  margin: 4px 0;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--ok);
+  color: #04120e;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+#overlay button:active { opacity: .8; }
+
+#overlay button.ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: #8fa6b9;
+  font-weight: 600;
+}
+
+#overlay .hint {
+  margin: 12px 0 0;
+  font-size: 11px;
+  color: #55697c;
+}
+
+@media (orientation: landscape) and (max-height: 400px) {
+  #overlay h1 { font-size: 18px; }
+  #overlay p { margin-bottom: 10px; font-size: 12px; }
+  #overlay button { padding: 10px 16px; font-size: 14px; }
+  #overlay .hint { margin-top: 8px; }
+}
+
+/* ---------- painel de log ---------- */
+
+#logPanel {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 30;
+  display: none;
+  flex-direction: column;
+  background: #05070a;
+}
+
+#logPanel.open { display: flex; }
+
+.loghead {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  font-size: 11px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.loghead span { flex: 1 1 auto; }
+
+#log {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  font-family: Menlo, "Courier New", monospace;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #6d8497;
+  white-space: pre-wrap;
+  word-break: break-all;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#log .cmd { color: #7ee0c4; }
+#log .err { color: var(--hot); }
