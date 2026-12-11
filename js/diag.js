@@ -39,6 +39,15 @@ function ascii(bytes) {
   return s;
 }
 
+// "49535343-aca3-..." -> "4953-ACA3", para saber em qual caracteristica
+// chegou cada resposta.
+function tag(uuid) {
+  var u = String(uuid).toUpperCase();
+  var parts = u.split('-');
+  if (parts.length > 1) return parts[0].slice(0, 4) + '-' + parts[1];
+  return u;
+}
+
 function props(p) {
   var list = [];
   if (p.read) list.push('read');
@@ -150,7 +159,7 @@ async function explore(device) {
           c.addEventListener('characteristicvaluechanged', function (ev) {
             var v = new Uint8Array(ev.target.value.buffer);
             bytesIn += v.length;
-            line('< ' + hex(v) + '  "' + ascii(v) + '"');
+            line('< ' + tag(c.uuid) + ' ' + hex(v) + '  "' + ascii(v) + '"');
           });
         })(ch);
 
