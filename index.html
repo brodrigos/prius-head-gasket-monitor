@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070a0e">
+<title>Vigia da junta — Prius</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="app">
+
+  <header id="statusbar">
+    <span id="connDot" class="dot offline"></span>
+    <span id="statusText">Desconectado</span>
+    <span class="spacer"></span>
+    <span id="protocol" class="chip">--</span>
+    <span id="fps" class="chip">-- fps</span>
+    <button id="btnLog" class="chip chipbtn" type="button">log</button>
+  </header>
+
+  <main id="panel">
+
+    <section class="temp" id="tempCard">
+      <div class="tempTop">
+        <span class="label">Líquido de arrefecimento</span>
+        <span class="normal">normal 88 a 92</span>
+      </div>
+
+      <div class="tempValue"><span id="coolant">--</span><em>°C</em></div>
+
+      <div class="gauge">
+        <span class="zone" id="zone"></span>
+        <i id="coolantBar"></i>
+      </div>
+    </section>
+
+    <aside class="side">
+      <article class="tile">
+        <div class="tileTop">
+          <span class="k">Mistura curta</span>
+          <em>%</em>
+        </div>
+        <span class="v" id="stft">--</span>
+        <div class="track"><i id="stftBar"></i></div>
+      </article>
+
+      <article class="tile">
+        <div class="tileTop">
+          <span class="k">Mistura longa</span>
+          <em>%</em>
+        </div>
+        <span class="v" id="ltft">--</span>
+        <div class="track"><i id="ltftBar"></i></div>
+      </article>
+
+      <article class="tile">
+        <div class="tileTop">
+          <span class="k">Falhas de combustão</span>
+          <em>contas</em>
+        </div>
+        <span class="v" id="misfire">--</span>
+        <div class="track"><i id="misfireBar"></i></div>
+      </article>
+    </aside>
+
+  </main>
+
+  <div id="alerts">
+    <p class="alert ok" id="alertOk">Vigia ativo — sem alertas</p>
+    <div id="alertList"></div>
+  </div>
+
+</div>
+
+<div id="overlay">
+  <h1>Vigia da junta</h1>
+  <p id="overlayMsg">
+    Prius 2015. Gire o telefone para a horizontal. Ligue a ignição e não pareie
+    o adaptador em Ajustes &gt; Bluetooth: a conexão é feita aqui.
+  </p>
+  <button id="btnConnect" type="button">Conectar Carista</button>
+  <button id="btnAll" class="ghost" type="button">Procurar todos os BLE</button>
+  <button id="btnDemo" class="ghost" type="button">Modo demonstração</button>
+  <p class="hint" id="hint">Se o botão não funcionar, abra esta página no navegador Bluefy.</p>
+</div>
+
+<div id="logPanel">
+  <div class="loghead">
+    <span>Log</span>
+    <button id="btnCloseLog" class="chip chipbtn" type="button">fechar</button>
+  </div>
+  <pre id="log"></pre>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
