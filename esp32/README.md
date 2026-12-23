@@ -28,8 +28,10 @@ para o Monitor Serial.
 ## Arduino IDE
 
 1. Placa: **ESP32 Dev Module**.
-2. Placa (pacote): "esp32 by Espressif Systems". O código tem ajuste para as
-   versões 2.x e 3.x do pacote.
+2. Placa (pacote): "esp32 by Espressif Systems". Use a versão **3.3.13**
+   (ou uma 2.x). A versão 4.0 mudou a API de Bluetooth e o código não
+   compila nela. No Arduino IDE, escolha a versão em Ferramentas > Placa >
+   Gerenciador de Placas.
 3. Bibliotecas: **Adafruit SSD1306**, **Adafruit GFX Library** e
    **Adafruit BusIO**.
 4. Abra `prius_oled/prius_oled.ino`, compile e envie.
