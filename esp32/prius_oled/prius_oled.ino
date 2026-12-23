@@ -3,7 +3,8 @@
 // adaptador Carista (Bluetooth Low Energy) e mostra no OLED I2C.
 //
 // Placa no Arduino IDE: "ESP32 Dev Module"
-// Pacote: "esp32 by Espressif Systems" (versao 2.0.x ou 3.x)
+// Pacote: "esp32 by Espressif Systems" (versao 2.x ou 3.x; na 4.0 a API de
+// Bluetooth mudou e este codigo nao compila)
 // Bibliotecas (Gerenciador de Bibliotecas): "Adafruit SSD1306",
 // "Adafruit GFX Library" e "Adafruit BusIO". O Bluetooth ja vem no pacote esp32.
 //
@@ -177,16 +178,9 @@ String trocar(const String &cmd, unsigned long timeoutMs) {
 }
 
 // Procura o aparelho "Carista" (ou qualquer um com servico serial FFF0).
-// O pacote esp32 2.x entrega o aparelho por valor; o 3.x entrega por ponteiro.
 class AoAchar : public BLEAdvertisedDeviceCallbacks {
-#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
-  void onResult(BLEAdvertisedDevice *p) override {
-    if (achado || !p) return;
-    BLEAdvertisedDevice dev = *p;
-#else
   void onResult(BLEAdvertisedDevice dev) override {
     if (achado) return;
-#endif
 
     String nome = String(dev.getName().c_str());
     nome.toUpperCase();
